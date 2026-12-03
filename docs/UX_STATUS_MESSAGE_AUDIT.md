@@ -101,25 +101,25 @@ Latest successful page-quality run (PR #43; web/mobile/platform contract suites 
 |---|---:|---:|---:|
 | Web Node contract tests | 102 | 102 | 0 |
 | Mobile contract tests | 34 | 34 | 0 |
-| Backend unit + PostgreSQL integration tests (PR #66) | 436 | 436 | 0 |
+| Backend unit + PostgreSQL integration tests (PR #68) | 439 | 439 | 0 |
 | Platform contract tests | 47 | 47 | 0 |
 
-The latest full backend coverage report (PR #66 CI run) measured 433 classes after the credit-note idempotency and partial-refund issuance tests:
+The latest full backend coverage report (PR #68 CI run) measured 433 classes after the credit-note idempotency and partial-refund issuance tests:
 
 | Backend metric | Covered | Total | Coverage |
 |---|---:|---:|---:|
-| Instructions | 32,231 | 50,760 | 63.50% |
-| Branches | 2,136 | 4,295 | 49.73% |
-| Lines | 3,594 | 5,282 | 68.04% |
+| Instructions | 32,517 | 50,760 | 64.06% |
+| Branches | 2,154 | 4,295 | 50.15% |
+| Lines | 3,628 | 5,282 | 68.69% |
 
-The PR #66 backend run executed 436 tests with zero failures/errors. Its JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47186522421).
+The PR #68 backend run executed 439 tests with zero failures/errors. Its JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/471866?); PR #67 separately passed 440 tests with 68.52% backend line coverage, including the ShopCounter refund lifecycle tests.
 
 **Coverage limitation:** web/mobile contract test counts are not web/mobile line-coverage percentages. Those packages currently do not publish a trustworthy application-source line/branch coverage report. Do not report the backend percentages as whole-product coverage.
 
 
 ### Next backend test targets from the latest JaCoCo class report
 
-PR #66 added 10 backend tests over the PR #63 baseline and raised measured backend line coverage from 66.76% to 68.04%. The next highest missed-instruction targets are:
+PR #66 added 10 backend tests over the PR #63 baseline and raised measured backend line coverage from 66.76% to 68.52% on PR #67 and 68.69% on PR #68. The next highest missed-instruction targets are:
 
 | Class | Missed instructions | Missed branches |
 |---|---:|---:|
