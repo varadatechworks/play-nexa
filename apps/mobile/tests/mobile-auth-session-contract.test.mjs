@@ -50,5 +50,5 @@ test('Android classifies permissions, limits and server references without techn
  assert.match(api,/status>=500/);
  assert.match(api,/supportRef/);
  assert.match(api,/Invalid email\/mobile or password/);
- assert.match(api,/MFA code sent/);
+ assert.match(api,/Verification required\. Enter the code sent to your registered email\./);
 });
