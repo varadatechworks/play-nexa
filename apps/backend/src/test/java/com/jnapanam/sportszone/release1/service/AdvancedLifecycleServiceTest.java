@@ -79,7 +79,7 @@ class AdvancedLifecycleServiceTest {
         UUID membership=UUID.randomUUID();
         when(jdbc.queryForList(contains("where membership_id=?"),eq(membership))).thenReturn(List.of());
         assertTrue(service.membershipHistory(membership).isEmpty());
-        verify(jdbc).queryForList(contains("where membership_id=?"),membership);
+        verify(jdbc).queryForList(contains("where membership_id=?"),eq(membership));
     }
 
     @Test void reminderSchedulePersistsRequestedInstantAndReference() {
