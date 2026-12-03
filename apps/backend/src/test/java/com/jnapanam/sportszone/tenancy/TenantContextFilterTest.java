@@ -1,9 +1,11 @@
 package com.jnapanam.sportszone.tenancy;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.*;
 
+import java.io.IOException;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +36,29 @@ class TenantContextFilterTest {
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(TenantContextHolder.get()).isNull();
         verify(resolver).resolveConfiguredTenant(id.toString(), "customer-hosted");
+    }
+
+    @Test
+    void clearsTenantContextWhenDownstreamRequestProcessingThrows() throws Exception {
+        UUID id = UUID.randomUUID();
+        TenantContext context = new TenantContext(id, "arena-one", "Arena One", "CUSTOMER_HOSTED");
+        TenantDomainResolver resolver = mock(TenantDomainResolver.class);
+        when(resolver.resolveConfiguredTenant(id.toString(), "customer-hosted")).thenReturn(Optional.of(context));
+        var env = new MockEnvironment().withProperty("PLAYNEXA_TENANT_CONTEXT_ENABLED", "true")
+                .withProperty("PLAYNEXA_HOSTING_MODE", "customer-hosted")
+                .withProperty("PLAYNEXA_TENANT_ID", id.toString());
+        var filter = new TenantContextFilter(env, resolver);
+        var request = new MockHttpServletRequest("GET", "/api/v1/bookings");
+        var response = new MockHttpServletResponse();
+
+        IOException failure = assertThrows(IOException.class, () -> filter.doFilter(request, response,
+                (req, res) -> {
+                    assertThat(TenantContextHolder.get()).isEqualTo(context);
+                    throw new IOException("simulated downstream failure");
+                }));
+
+        assertThat(failure).hasMessage("simulated downstream failure");
+        assertThat(TenantContextHolder.get()).isNull();
     }
 
     @Test
