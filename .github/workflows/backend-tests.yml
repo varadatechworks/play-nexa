@@ -54,6 +54,18 @@ jobs:
             }
           ' "$report" >> "$GITHUB_STEP_SUMMARY"
           cat "$GITHUB_STEP_SUMMARY"
+          {
+            echo ""
+            echo "## Backend classes with the most missed instructions"
+            echo ""
+            echo "| Class | Missed instructions | Missed branches |"
+            echo "|---|---:|---:|"
+            awk -F, 'NR > 1 && $4 > 0 { printf "%d\t%d\t%s.%s\n", $4, $6, $2, $3 }' "$report" \
+              | sort -nr -k1,1 | head -20 \
+              | awk -F '\t' '{ printf "| `%s` | %d | %d |\n", $3, $1, $2 }'
+            echo ""
+            echo "Use this as a test-prioritization list; preserve behavior and security invariants rather than adding coverage-only assertions."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload JaCoCo coverage report
         if: always()
         uses: actions/upload-artifact@v4
