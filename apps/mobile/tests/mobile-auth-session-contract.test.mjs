@@ -11,7 +11,7 @@ test('device-bound refresh token rotates through a single shared refresh request
  assert.match(api,/deviceSignature:device\.deviceSignature/);
  assert.match(api,/setStoredValue\(REFRESH_TOKEN_KEY,tokens\.refreshToken\)/);
  assert.match(api,/response\.status===401 && !publicAuth/);
- assert.match(api,/if\(renewed\)response=await request\(renewed\)/);
+ assert.match(api,/if\(renewed\)\{lastAttemptedToken=renewed;response=await request\(renewed\);\}/);
 });
 
 test('temporary offline startup never destroys encrypted refresh token and restores cached identity',async()=>{
@@ -28,8 +28,8 @@ test('temporary offline startup never destroys encrypted refresh token and resto
 test('password sign-in still surfaces MFA challenge to mobile and keeps mobile login code input',async()=>{
  const api=await source('src/lib/api.ts');
  const login=await source('src/app/login.tsx');
- assert.match(api,/message\.includes\('MFA code sent'\)/);
- assert.match(login,/if\(message\.toLowerCase\(\)\.includes\('mfa code'\)\)setMfaRequired\(true\)/);
+ assert.match(api,/detail\?\.code==='MFA_REQUIRED'/);
+ assert.match(login,/reason instanceof ApiError && reason\.code==='MFA_REQUIRED'/);
 });
 
 test('auth repair preserves Android version policy enforcement and does not mask MFA as expired session',async()=>{
@@ -40,7 +40,7 @@ test('auth repair preserves Android version policy enforcement and does not mask
  assert.match(api,/announceServerRequiredUpdate\(\)/);
  assert.match(api,/if\(status===426\)/);
  assert.match(api,/if\(publicAuth&&path==='\/api\/v1\/auth\/login'\)/);
- assert.match(api,/MFA code sent/);
+ assert.match(api,/Verification required\. Enter the code sent to your registered email\./);
  assert.match(login,/setMfaRequired\(true\)/);
 });
 
@@ -49,6 +49,6 @@ test('Android classifies permissions, limits and server references without techn
  for(const status of [403,404,429,426])assert.match(api,new RegExp('status==='+status));
  assert.match(api,/status>=500/);
  assert.match(api,/supportRef/);
- assert.match(api,/Invalid login details or verification code/);
+ assert.match(api,/Invalid email\/mobile or password/);
  assert.match(api,/MFA code sent/);
 });
