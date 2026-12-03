@@ -101,4 +101,47 @@ class TenantContextFilterTest {
         assertThat(response.getStatus()).isEqualTo(200);
         verifyNoInteractions(resolver);
     }
+
+    @Test
+    void tenantContextDisabledDoesNotResolveOrSetContext() throws Exception {
+        TenantDomainResolver resolver = mock(TenantDomainResolver.class);
+        var filter = new TenantContextFilter(new MockEnvironment(), resolver);
+        var response = new MockHttpServletResponse();
+        filter.doFilter(new MockHttpServletRequest("GET", "/api/v1/bookings"), response,
+                (req, res) -> assertThat(TenantContextHolder.get()).isNull());
+        assertThat(response.getStatus()).isEqualTo(200);
+        verifyNoInteractions(resolver);
+    }
+
+    @Test
+    void missingDedicatedTenantFailsClosedWithoutCachingTheError() throws Exception {
+        TenantDomainResolver resolver = mock(TenantDomainResolver.class);
+        var env = new MockEnvironment().withProperty("PLAYNEXA_TENANT_CONTEXT_ENABLED", "true")
+                .withProperty("PLAYNEXA_HOSTING_MODE", "customer-hosted");
+        when(resolver.resolveConfiguredTenant(null, "customer-hosted")).thenReturn(Optional.empty());
+        var filter = new TenantContextFilter(env, resolver);
+        var response = new MockHttpServletResponse();
+
+        filter.doFilter(new MockHttpServletRequest("GET", "/api/v1/bookings"), response,
+                (req, res) -> fail("request without configured tenant must not continue"));
+
+        assertThat(response.getStatus()).isEqualTo(503);
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+        verify(resolver).resolveConfiguredTenant(null, "customer-hosted");
+    }
+
+    @Test
+    void nestedHealthEndpointsRemainAvailableWithoutTenantResolution() throws Exception {
+        TenantDomainResolver resolver = mock(TenantDomainResolver.class);
+        var env = new MockEnvironment().withProperty("PLAYNEXA_TENANT_CONTEXT_ENABLED", "true")
+                .withProperty("PLAYNEXA_HOSTING_MODE", "customer-hosted");
+        var filter = new TenantContextFilter(env, resolver);
+        var response = new MockHttpServletResponse();
+
+        filter.doFilter(new MockHttpServletRequest("GET", "/actuator/health/readiness"), response,
+                (req, res) -> assertThat(TenantContextHolder.get()).isNull());
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        verifyNoInteractions(resolver);
+    }
 }
