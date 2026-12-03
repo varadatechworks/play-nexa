@@ -18,7 +18,7 @@ class AdvancedLifecycleServiceTest {
         UUID actor=UUID.randomUUID(), membership=UUID.randomUUID();
         when(jdbc.queryForMap(anyString(),any(Object[].class))).thenReturn(Map.of("action","FREEZE"));
         assertEquals("FREEZE",service.membership(actor,membership,"freeze","Customer request").get("action"));
-        verify(jdbc).update(contains("frozen_until=current_date+interval '30 day'"),membership);
+        verify(jdbc).update(contains("frozen_until=current_date+interval '30 day'"),eq(membership));
         verify(jdbc).update(contains("membership_lifecycle_events"),any(Object[].class));
     }
 
@@ -26,7 +26,7 @@ class AdvancedLifecycleServiceTest {
         UUID actor=UUID.randomUUID(), membership=UUID.randomUUID();
         when(jdbc.queryForMap(anyString(),any(Object[].class))).thenReturn(Map.of("action","RESUME"));
         service.membership(actor,membership,"resume",null);
-        verify(jdbc).update(contains("set frozen_until=null"),membership);
+        verify(jdbc).update(contains("set frozen_until=null"),eq(membership));
         verify(jdbc).update(contains("membership_lifecycle_events"),any(Object[].class));
     }
 
@@ -66,7 +66,7 @@ class AdvancedLifecycleServiceTest {
         UUID actor=UUID.randomUUID(), result=UUID.randomUUID();
         when(jdbc.queryForMap(anyString(),any(Object[].class))).thenReturn(Map.of("status","APPROVED"));
         assertEquals("APPROVED",service.approveResult(actor,result).get("status"));
-        verify(jdbc).update(contains("status='APPROVED'"),actor,result);
+        verify(jdbc).update(contains("status='APPROVED'"),eq(actor),eq(result));
     }
 
     @Test void reportsExposeOperationalMetricsFromSingleAggregateQuery() {
