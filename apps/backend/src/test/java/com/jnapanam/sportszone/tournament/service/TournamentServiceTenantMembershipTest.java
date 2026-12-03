@@ -12,6 +12,8 @@ import com.jnapanam.sportszone.catalog.model.Sport;
 import com.jnapanam.sportszone.catalog.repository.FacilityRepository;
 import com.jnapanam.sportszone.catalog.repository.SportRepository;
 import com.jnapanam.sportszone.common.exception.ConflictException;
+import com.jnapanam.sportszone.common.exception.BadRequestException;
+import com.jnapanam.sportszone.common.exception.NotFoundException;
 import com.jnapanam.sportszone.identity.model.Role;
 import com.jnapanam.sportszone.identity.model.RoleName;
 import com.jnapanam.sportszone.identity.model.User;
@@ -21,12 +23,14 @@ import com.jnapanam.sportszone.notification.service.NotificationService;
 import com.jnapanam.sportszone.tenancy.TenantContext;
 import com.jnapanam.sportszone.tenancy.TenantContextHolder;
 import com.jnapanam.sportszone.tournament.dto.TournamentRequest;
+import com.jnapanam.sportszone.tournament.dto.TournamentStatusRequest;
 import com.jnapanam.sportszone.tournament.dto.OrganizerReviewRequest;
 import com.jnapanam.sportszone.tournament.model.OrganizerApplication;
 import com.jnapanam.sportszone.tournament.model.OrganizerStatus;
 import com.jnapanam.sportszone.tournament.model.TeamStatus;
 import com.jnapanam.sportszone.tournament.model.Tournament;
 import com.jnapanam.sportszone.tournament.model.TournamentFormat;
+import com.jnapanam.sportszone.tournament.model.TournamentStatus;
 import com.jnapanam.sportszone.tournament.repository.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -199,5 +203,73 @@ class TournamentServiceTenantMembershipTest {
         return new TournamentRequest("CUP-2026", "PlayNexa Cup", null, "BADMINTON", organizerId,
                 TournamentFormat.LEAGUE, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 5),
                 LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 7), 2, 8, BigDecimal.ZERO);
+    }
+
+    @Test
+    void duplicateTournamentCodeIsRejectedBeforeLoadingOrganizerOrSport() {
+        when(tournaments.existsByCodeIgnoreCase("CUP-2026")).thenReturn(true);
+
+        assertThrows(ConflictException.class, () -> service.create(request()));
+
+        verifyNoInteractions(users, sports);
+        verify(tournaments, never()).save(any(Tournament.class));
+    }
+
+    @Test
+    void invalidTournamentDateSequenceIsRejectedBeforeRepositoryAccess() {
+        TournamentRequest invalid = new TournamentRequest("CUP-2026", "PlayNexa Cup", null, "BADMINTON",
+                organizerId, TournamentFormat.LEAGUE, LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 7), 2, 8, BigDecimal.ZERO);
+
+        assertThrows(BadRequestException.class, () -> service.create(invalid));
+
+        verifyNoInteractions(tournaments, users, sports);
+    }
+
+    @Test
+    void updateCannotReduceMaximumTeamsBelowAlreadyRegisteredCount() {
+        UUID tournamentId = UUID.randomUUID();
+        Tournament existing = mock(Tournament.class);
+        when(tournaments.findById(tournamentId)).thenReturn(Optional.of(existing));
+        when(existing.getId()).thenReturn(tournamentId);
+        when(existing.getCode()).thenReturn("CUP-2026");
+        when(applications.existsByUserIdAndStatus(organizerId, OrganizerStatus.APPROVED)).thenReturn(true);
+        when(teams.countByTournamentIdAndStatus(tournamentId, TeamStatus.REGISTERED)).thenReturn(9L);
+
+        assertThrows(BadRequestException.class, () -> service.update(tournamentId, request()));
+
+        verify(existing, never()).update(any(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(), any());
+        verify(tournaments, never()).save(any(Tournament.class));
+    }
+
+    @Test
+    void organizerCannotChangeTournamentStatusOwnedByAnotherUser() {
+        UUID tournamentId = UUID.randomUUID();
+        UUID otherOrganizerId = UUID.randomUUID();
+        Tournament existing = mock(Tournament.class);
+        User owner = mock(User.class);
+        when(tournaments.findById(tournamentId)).thenReturn(Optional.of(existing));
+        when(existing.getOrganizer()).thenReturn(owner);
+        when(owner.getId()).thenReturn(otherOrganizerId);
+
+        assertThrows(NotFoundException.class, () -> service.statusByOrganizer(organizerId, tournamentId,
+                new TournamentStatusRequest(TournamentStatus.PUBLISHED)));
+
+        verify(existing, never()).status(any(TournamentStatus.class));
+    }
+
+    @Test
+    void fixtureGenerationRequiresAtLeastTwoRegisteredTeams() {
+        UUID tournamentId = UUID.randomUUID();
+        Tournament existing = mock(Tournament.class);
+        when(tournaments.findById(tournamentId)).thenReturn(Optional.of(existing));
+        when(fixtures.existsByTournamentId(tournamentId)).thenReturn(false);
+        when(teams.findByTournamentIdAndStatusOrderByRegisteredAtAsc(tournamentId, TeamStatus.REGISTERED))
+                .thenReturn(java.util.List.of());
+
+        assertThrows(ConflictException.class, () -> service.generate(tournamentId));
+
+        verify(fixtures, never()).save(any());
+        verify(existing, never()).status(any(TournamentStatus.class));
     }
 }
