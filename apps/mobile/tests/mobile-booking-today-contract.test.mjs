@@ -22,7 +22,9 @@ test('Razorpay success uses a native app-return deep link and rechecks server pa
  const payments=await source('src/lib/payments.ts');
  const route=await source('src/app/payment-return.tsx');
  assert.match(payments,/WebBrowser\.openAuthSessionAsync/);
- assert.match(payments,/Constants\.expoConfig\?\.scheme \|\| 'playnexa'/);
+ assert.match(payments,/const configuredScheme = Constants\.expoConfig\?\.scheme/);
+ assert.match(payments,/Array\.isArray\(configuredScheme\)/);
+ assert.match(payments,/\|\| 'playnexa'/);
  assert.match(payments,/Linking\.createURL\('payment-return', \{ scheme \}\)/);
  assert.doesNotMatch(payments,/WebBrowser\.openBrowserAsync/);
  assert.match(payments,/receipt\.status !== 'PAID'/);
