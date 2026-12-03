@@ -274,7 +274,7 @@ class VenueBillingServiceTest {
         when(refund.getAmountPaise()).thenReturn(500L);
         when(refund.getReason()).thenReturn("No-show refund");
         when(refunds.findById(refundId)).thenReturn(Optional.of(refund));
-        String original="{\\"componentMode\\":\\"CGST_SGST\\",\\"supplier\\":{\\"legalName\\":\\"Arena Pvt Ltd\\"},\\"recipientName\\":\\"Customer\\",\\"recipientAddress\\":\\"Bengaluru\\",\\"recipientStateCode\\":\\"29\\",\\"placeOfSupplyStateCode\\":\\"29\\",\\"recipientGstin\\":null}";
+        String original="{\"componentMode\":\"CGST_SGST\",\"supplier\":{\"legalName\":\"Arena Pvt Ltd\"},\"recipientName\":\"Customer\",\"recipientAddress\":\"Bengaluru\",\"recipientStateCode\":\"29\",\"placeOfSupplyStateCode\":\"29\",\"recipientGstin\":null}";
         when(jdbc.queryForList(contains("kind='INVOICE' and state='ISSUED'"),eq(paymentId)))
             .thenReturn(List.of(Map.of("total_paise",1000L,"tax_paise",100L,"document_number","JNZ26-00000001","original_data",original)));
         when(jdbc.queryForList(contains("where refund_id=? and kind='CREDIT_NOTE'"),eq(refundId)))
@@ -290,4 +290,4 @@ class VenueBillingServiceTest {
         verify(jdbc).update(contains("insert into venue_billing_documents"),any(Object[].class));
         verify(jdbc).update(contains("insert into venue_billing_email_deliveries"),any(Object[].class));
     }
-}\n
+}
