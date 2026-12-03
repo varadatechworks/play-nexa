@@ -70,7 +70,7 @@ public class AppReleaseService {
         if(cached!=null&&cached.validUntilMillis()>now)return cached.value();
         Policy p=admin();
         PublicPolicy value=new PublicPolicy(p.apkUrl()!=null,p.latestVersionCode(),p.latestVersionName(),
-            p.minimumSupportedVersionCode(),p.updateMode(),p.releaseNotes(),DOWNLOAD_PAGE);
+            p.minimumSupportedVersionCode(),p.updateMode(),p.releaseNotes(),downloadPage);
         publicCache=new Cached(value,now+30_000);
         return value;
     }
