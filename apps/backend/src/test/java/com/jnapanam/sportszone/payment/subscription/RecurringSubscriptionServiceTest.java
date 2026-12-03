@@ -243,7 +243,7 @@ class RecurringSubscriptionServiceTest {
         var request=new RecurringSubscriptionService.OfferingRequest(
             "MEMBERSHIP",planId,"Annual recurring",10000,"monthly",1,12);
 
-        assertThrows(ConflictException.class,()->service.configure(request));
+        assertThrows(BadRequestException.class,()->service.configure(request));
 
         verify(gateway,never()).plan(anyString(),anyLong(),anyString(),anyInt());
     }
