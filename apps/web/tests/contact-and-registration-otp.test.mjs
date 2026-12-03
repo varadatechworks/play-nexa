@@ -2,18 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 const source=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
-test("two public numbers are centralized and dialable; obsolete number removed",async()=>{
- const phones=await source("lib/contact.ts");
+test("public contact details are tenant-configurable and dialable",async()=>{
  const header=await source("components/site-header.tsx");
  const footer=await source("components/site-footer.tsx");
  const page=await source("app/contact/page.tsx");
- assert.match(phones,/9449284747/);
- assert.match(phones,/9448233989/);
  for(const component of [header,footer,page]){
-  assert.match(component,/CONTACT_PHONES\.map/);
-  assert.match(component,/tel:\$\{phone\.e164\}/);
-  assert.doesNotMatch(component,/8296022107|82960\s*22107/);
+  assert.match(component,/useArenaBrand/);
+  assert.match(component,/arena\.phone/);
+  assert.match(component,/tel:\$\{arena\.phone\.replace/);
  }
+ assert.doesNotMatch(header+footer+page,/9449284747|9448233989/);
 });
 test("verification step shows exact email and permits correcting address",async()=>{
  const registration=await source("app/register/page.tsx");
