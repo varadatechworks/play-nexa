@@ -41,11 +41,12 @@ class DailyBookingDigestJobTest {
 
     @Test void queueIncludesOnlyActiveAdministratorsAndOperatorsWithEmail(){
         UUID adminId=UUID.randomUUID(),customerId=UUID.randomUUID(),inactiveId=UUID.randomUUID(),blankEmailId=UUID.randomUUID();
-        when(users.findAll()).thenReturn(List.of(
+        List<User> recipients=List.of(
             user(adminId,true,"admin@example.com",RoleName.ADMIN),
             user(customerId,true,"customer@example.com",RoleName.CUSTOMER),
             user(inactiveId,false,"ops@example.com",RoleName.OPERATIONS),
-            user(blankEmailId,true,"  ",RoleName.SUPER_ADMIN)));
+            user(blankEmailId,true,"  ",RoleName.SUPER_ADMIN));
+        when(users.findAll()).thenReturn(recipients);
         var job=new DailyBookingDigestJob(jdbc,users,providers,true);
         LocalDate date=LocalDate.of(2026,12,4);
         job.queue(date);
