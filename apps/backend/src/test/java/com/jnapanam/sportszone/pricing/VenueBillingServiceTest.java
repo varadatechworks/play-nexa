@@ -104,7 +104,7 @@ class VenueBillingServiceTest {
         when(orders.findById(paymentId)).thenReturn(Optional.of(order));
         when(jdbc.queryForList(contains("from venue_billing_purpose_policies"),eq("BOOKING"))).thenReturn(List.of());
         assertThrows(ConflictException.class,()->service.requestOwnInvoice(userId,paymentId));
-        verify(jdbc,never()).queryForList(contains("from customer_billing_profiles"),any());
+        verify(jdbc,never()).queryForList(contains("from customer_billing_profiles"),any(Object[].class));
     }
 
     @Test void customerInvoiceRequestRequiresSavedBillingAddress(){
@@ -117,7 +117,7 @@ class VenueBillingServiceTest {
         when(orders.findById(paymentId)).thenReturn(Optional.of(order));
         when(jdbc.queryForList(contains("from venue_billing_purpose_policies"),eq("BOOKING")))
             .thenReturn(List.of(Map.of("place_of_supply_state_code","29")));
-        when(jdbc.queryForList(contains("from customer_billing_profiles where user_id=?"),any()))
+        when(jdbc.queryForList(contains("from customer_billing_profiles where user_id=?"),any(Object[].class)))
             .thenReturn(List.of());
         assertThrows(ConflictException.class,()->service.requestOwnInvoice(userId,paymentId));
     }
@@ -150,7 +150,7 @@ class VenueBillingServiceTest {
             .thenReturn(List.of());
         assertThrows(ConflictException.class,()->service.issueInvoice(paymentId,
             new VenueBillingService.InvoiceDetails(null,"29","Bengaluru","CGST_SGST","29")));
-        verify(jdbc,never()).queryForList(contains("from venue_billing_profile"),any());
+        verify(jdbc,never()).queryForList(contains("from venue_billing_profile"),any(Object[].class));
     }
 
     @Test void invoiceIssueRequiresCompleteMerchantLegalProfile(){
