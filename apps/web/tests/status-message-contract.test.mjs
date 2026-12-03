@@ -36,3 +36,21 @@ test('cart mutations distinguish successful write from failed totals refresh',as
 
 test("PlayNexa shop delivery checkout validates address and shows tax and delivery estimates",async()=>{const shop=await source("app/shop/page.tsx");const css=await source("app/shop/shop.module.css");assert.match(shop,/settings\.deliveryEnabled/);assert.match(shop,/fulfilmentType,paymentMethod:"PAY_AT_PICKUP"/);assert.match(shop,/valid six-digit PIN code/);for(const field of ["addressLine","city","state","postalCode"])assert.ok(shop.includes(field));assert.match(shop,/settings\.deliveryFeePaise/);assert.match(shop,/taxEstimatePaise/);assert.match(css,/\.deliveryFields/);assert.match(css,/\.fulfilment/);});
 test("delivery checkout uses facility collection semantics and strips non-numeric PIN characters",async()=>{const shop=await source("app/shop/page.tsx");assert.match(shop,/at the facility before delivery/);assert.match(shop,/Place delivery order · pay at facility/);assert.match(shop,/replace\(\/\\D\/g,""\)\.slice\(0,6\)/);});
+
+test('forgot password exposes loading, success and error feedback accessibly',async()=>{
+ const page=await source('app/forgot-password/page.tsx');
+ assert.match(page,/const \[busy,setBusy\]=useState\(false\)/);
+ assert.match(page,/setBusy\(true\)/);
+ assert.match(page,/finally\{setBusy\(false\);\}/);
+ assert.match(page,/disabled=\{busy\}/);
+ assert.match(page,/role="status" aria-live="polite"/);
+ assert.match(page,/role="alert"/);
+});
+test('feature visibility has retryable loading/error/empty and distinct success/error feedback',async()=>{
+ const page=await source('app/admin/features/page.tsx');
+ for(const pattern of [/Loading feature settings/,/Retry/,/No configurable features/,/role=\{messageKind==="error"\?"alert":"status"\}/,/aria-busy=\{loading\|\|!!saving\}/])assert.match(page,pattern);
+});
+test('verification page shows loading, successful review, errors and empty states',async()=>{
+ const page=await source('app/admin/verification/page.tsx');
+ for(const pattern of [/Loading verification documents/,/Document \$\{status\.toLowerCase\(\)\} successfully/,/role="alert"/,/role="status"/,/disabled=\{loading\}/,/aria-busy=\{loading\|\|!!busy\}/])assert.match(page,pattern);
+});
