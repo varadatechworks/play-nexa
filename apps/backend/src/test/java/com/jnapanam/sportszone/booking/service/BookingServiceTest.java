@@ -88,7 +88,8 @@ class BookingServiceTest {
         Booking booking=mock(Booking.class);
         when(bookings.findById(id)).thenReturn(Optional.of(booking));
         assertThrows(ConflictException.class,()->service.undoCheckIn(id));
-        when(bookings.findById(UUID.randomUUID())).thenReturn(Optional.empty());
+        UUID missing=UUID.randomUUID();when(bookings.findById(missing)).thenReturn(Optional.empty());
+        assertThrows(NotFoundException.class,()->service.undoCheckIn(missing));
     }
 
     @Test void noShowRequiresAConfirmedBookingThatHasNotCheckedIn(){
