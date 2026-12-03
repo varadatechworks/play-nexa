@@ -33,5 +33,5 @@ test('booking list refreshes authoritative payment status whenever the screen re
  const page=await source('src/app/bookings.tsx');
  assert.match(page,/useFocusEffect\(useCallback\(\(\)\s*=>\s*\{\s*void load\(\);\s*\},\s*\[load\]\)\)/);
  assert.doesNotMatch(page,/useEffect\(\(\)=>\{\s*void load\(\);\s*\},\s*\[load\]\)/);
- assert.match(page,/api<Booking\\[]>\\('\/api\/v1\/bookings\/me'\)/);
+ assert.ok(page.includes("api<Booking[]>('/api/v1/bookings/me')"));
 });
