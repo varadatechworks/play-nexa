@@ -100,3 +100,24 @@ test('public catalogue pages announce loading, expose retry and prevent duplicat
  assert.match(catalog,/function ErrorNotice\(\{error,refresh\}/);
  assert.match(catalog,/role="alert"/);
 });
+
+test('operations page reports partial register-load failures and confirms incident/handover writes',async()=>{
+ const page=await source('app/operations/page.tsx');
+ assert.doesNotMatch(page,/catch\(\)=>\{\}\)\},\[allowed\]/);
+ assert.match(page,/Promise\.allSettled/);
+ assert.match(page,/opsError&&<p role="alert"/);
+ assert.match(page,/opsNotice&&<p role="status"/);
+ assert.match(page,/recordIncident/);
+ assert.match(page,/saveHandover/);
+ assert.match(page,/No incidents have been recorded/);
+ assert.match(page,/No equipment issue records have been recorded/);
+ assert.match(page,/No shift handovers have been recorded/);
+});
+test('player growth distinguishes success from failure and indicates which form is saving',async()=>{
+ const page=await source('app/admin/player-growth/page.tsx');
+ assert.match(page,/resultKind==="error"\?"alert":"status"/);
+ assert.match(page,/aria-busy=\{busy==="assessment"\}/);
+ assert.match(page,/aria-busy=\{busy==="goal"\}/);
+ assert.match(page,/busy==="assessment"\?"Saving…"/);
+ assert.match(page,/busy==="goal"\?"Saving…"/);
+});
