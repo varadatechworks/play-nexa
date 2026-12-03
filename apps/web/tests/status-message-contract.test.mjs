@@ -75,3 +75,18 @@ test('front desk separates booking success from errors and inventory loading/emp
  assert.match(page,/disabled=\{busy\}/);
  assert.match(page,/setNotice\('Walk-in booking created:/);
 });
+
+test('app management shows retryable load errors even when no release policy is returned',async()=>{
+ const page=await source('app/admin/app-management/page.tsx');
+ assert.match(page,/!policy\?/);
+ assert.match(page,/role="alert"/);
+ assert.match(page,/Retry loading settings/);
+});
+test('contact form disables duplicate submissions and announces sending, success and errors',async()=>{
+ const page=await source('app/contact/page.tsx');
+ assert.match(page,/const \[busy,setBusy\]=useState\(false\)/);
+ assert.match(page,/aria-busy=\{busy\}/);
+ assert.match(page,/disabled=\{busy\}/);
+ assert.match(page,/statusKind==="error"\?"alert":"status"/);
+ assert.match(page,/Sending your enquiry/);
+});
