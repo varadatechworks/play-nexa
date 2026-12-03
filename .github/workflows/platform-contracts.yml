@@ -8,9 +8,7 @@ on:
       - 'tests/**'
       - 'package.json'
       - 'apps/web/**'
-      - 'apps/mobile/app.config.js'
-      - 'apps/mobile/src/app/login.tsx'
-      - 'apps/mobile/src/lib/api.ts'
+      - 'apps/mobile/**'
       - '.github/workflows/platform-contracts.yml'
   workflow_dispatch:
 
@@ -31,9 +29,9 @@ jobs:
       - name: Report remaining legacy arena branding references
         run: npm run branding:audit
 
-  web-build:
+  web-contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -44,6 +42,28 @@ jobs:
       - name: Install frontend packages
         working-directory: apps/web
         run: npm ci --no-audit --no-fund
-      - name: Build portable white-label frontend
+      - name: Build frontend and run web contract tests
         working-directory: apps/web
-        run: npm run build
+        run: npm test
+
+  mobile-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install mobile packages
+        working-directory: apps/mobile
+        run: npm ci --no-audit --no-fund
+      - name: Validate Expo configuration
+        run: node --check apps/mobile/app.config.js
+      - name: Type-check mobile application
+        working-directory: apps/mobile
+        run: npx tsc --noEmit
+      - name: Run mobile contract tests
+        working-directory: apps/mobile
+        run: node --test tests/*.test.mjs

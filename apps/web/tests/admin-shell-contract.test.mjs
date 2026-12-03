@@ -138,7 +138,7 @@ test("desktop admin and tablet customer sidebar remain visible; phone menus have
  assert.match(css,/@media\(min-width:761px\)/);
  assert.match(css,/\.sidebar\{display:block;position:sticky/);
  assert.match(css,/\.sidebar\.sidebarOpen\{visibility:visible/);
- assert.match(customer,/aria-controls="jnapanam-customer-nav"/);
+ assert.match(customer,/aria-controls="playnexa-customer-nav"/);
  assert.match(customer,/portal-nav-toggle/);
  assert.match(global,/@media\(min-width:701px\) and \(max-width:900px\)/);
  assert.match(global,/\.portal-nav\.portal-nav-open\{display:flex\}/);

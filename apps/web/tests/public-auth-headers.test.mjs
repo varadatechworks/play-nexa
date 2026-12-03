@@ -18,11 +18,11 @@ test("expired web sessions clear the protected admin navigation and redirect to 
  const provider=readFileSync(new URL("../components/app-provider.tsx",import.meta.url),"utf8");
  const login=readFileSync(new URL("../app/login/page.tsx",import.meta.url),"utf8");
  const theme=readFileSync(new URL("../app/admin/admin-foundation.css",import.meta.url),"utf8");
- assert.match(api,/const SESSION_EXPIRED_EVENT = "jnapanam:session-expired"/);
+ assert.match(api,/const SESSION_EXPIRED_EVENT = "playnexa:session-expired"/);
  assert.match(api,/window\.dispatchEvent\(new Event\(SESSION_EXPIRED_EVENT\)\)/);
  assert.match(api,/response\.status === 401 && !publicAuthPath/);
  assert.match(api,/expireSession\(\);\s*throw new ApiError\(401, "Session expired/);
- assert.match(provider,/window\.addEventListener\("jnapanam:session-expired",onExpired\)/);
+ assert.match(provider,/window\.addEventListener\("playnexa:session-expired",onExpired\)/);
  assert.match(provider,/setUser\(null\);setReady\(true\)/);
  assert.match(provider,/router\.replace\("\/login\?reason=session-expired"\)/);
  assert.match(login,/Your session has expired\. Please sign in again\./);

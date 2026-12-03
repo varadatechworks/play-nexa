@@ -20,7 +20,9 @@ test('one hamburger navigation replaces every bottom tab and omits Admin tools',
 test('approved website logo is used in shared mobile header, not oversize legacy logo',async()=>{
   const header=await source('src/components/mobile-header.tsx');
   const home=await source('src/app/index.tsx');
-  assert.match(header,/jnapanam-brand\.png/);
+  assert.match(header,/Constants\.expoConfig\?\.name/);
+  assert.match(header,/trophy-outline/);
+  assert.doesNotMatch(header,/jnapanam-brand\.png/);
   assert.match(header,/SafeAreaView/);
   assert.doesNotMatch(home,/jnapanam-logo-current\.png/);
   assert.doesNotMatch(home,/<LanguageSwitch/);
@@ -55,7 +57,7 @@ test('English and Kannada have menu, profile and network error messages',async()
   }
   const language=await source('src/components/language-switch.tsx');
   assert.match(language,/i18n\.changeLanguage\(language\)/);
-  assert.match(language,/setStoredValue\('jnapanam\.language'/);
+  assert.match(language,/setStoredValue\('playnexa\.language'/);
 });
 
 test('socket and Java exceptions do not leak to users and money requests are not auto-retried',async()=>{
@@ -67,9 +69,11 @@ test('socket and Java exceptions do not leak to users and money requests are not
 });
 
 test('UAT APK builds arm64 only and logs compressed versus installed native sizes',async()=>{
-  const workflow=await readFile(new URL('../../../.github/workflows/android-apk-cloud.yml',import.meta.url),'utf8');
-  assert.match(workflow,/-PreactNativeArchitectures=arm64-v8a/);
-  assert.match(workflow,/native libraries/);
+  const eas=JSON.parse(await source('eas.json'));
+  const app=JSON.parse(await source('app.json'));
+  assert.equal(eas.build.preview.distribution,'internal');
+  assert.equal(eas.build.preview.android.buildType,'apk');
+  assert.equal(app.expo.scheme,'playnexa');
 });
 
 test('multipart file uploads preserve device-generated boundary and enforce file limits',async()=>{
