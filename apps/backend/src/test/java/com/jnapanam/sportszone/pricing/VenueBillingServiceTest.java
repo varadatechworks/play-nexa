@@ -97,19 +97,23 @@ class VenueBillingServiceTest {
     }
 
     @Test void customerInvoiceRequestRequiresActivePurposePolicy(){
-        UUID paymentId=UUID.randomUUID();
+        UUID paymentId=UUID.randomUUID(),userId=UUID.randomUUID();
         PaymentOrder order=mock(PaymentOrder.class);
+        var owner=mock(com.jnapanam.sportszone.identity.model.User.class);
+        when(owner.getId()).thenReturn(userId);when(order.getUser()).thenReturn(owner);
         when(order.getStatus()).thenReturn(PaymentStatus.PAID);
         when(order.getPurpose()).thenReturn(PaymentPurpose.BOOKING);
         when(orders.findById(paymentId)).thenReturn(Optional.of(order));
         when(jdbc.queryForList(contains("from venue_billing_purpose_policies"),eq("BOOKING"))).thenReturn(List.of());
-        assertThrows(ConflictException.class,()->service.requestOwnInvoice(UUID.randomUUID(),paymentId));
+        assertThrows(ConflictException.class,()->service.requestOwnInvoice(userId,paymentId));
         verify(jdbc,never()).queryForList(contains("from customer_billing_profiles"),any());
     }
 
     @Test void customerInvoiceRequestRequiresSavedBillingAddress(){
-        UUID paymentId=UUID.randomUUID();
+        UUID paymentId=UUID.randomUUID(),userId=UUID.randomUUID();
         PaymentOrder order=mock(PaymentOrder.class);
+        var owner=mock(com.jnapanam.sportszone.identity.model.User.class);
+        when(owner.getId()).thenReturn(userId);when(order.getUser()).thenReturn(owner);
         when(order.getStatus()).thenReturn(PaymentStatus.PAID);
         when(order.getPurpose()).thenReturn(PaymentPurpose.BOOKING);
         when(orders.findById(paymentId)).thenReturn(Optional.of(order));
@@ -117,7 +121,7 @@ class VenueBillingServiceTest {
             .thenReturn(List.of(Map.of("place_of_supply_state_code","29")));
         when(jdbc.queryForList(contains("from customer_billing_profiles where user_id=?"),any()))
             .thenReturn(List.of());
-        assertThrows(ConflictException.class,()->service.requestOwnInvoice(UUID.randomUUID(),paymentId));
+        assertThrows(ConflictException.class,()->service.requestOwnInvoice(userId,paymentId));
     }
 
     @Test void invoiceIssueIsIdempotentWhenAnInvoiceAlreadyExists(){
