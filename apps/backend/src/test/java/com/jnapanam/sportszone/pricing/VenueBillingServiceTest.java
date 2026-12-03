@@ -78,8 +78,6 @@ class VenueBillingServiceTest {
         when(refunds.findById(id)).thenReturn(Optional.of(refund));
         assertThrows(ConflictException.class,()->service.issueCreditNote(id));
     }
-}
-
 
     @Test void profileReturnsEmptyWhenMerchantHasNotConfiguredBillingDetails(){
         when(jdbc.queryForList(contains("from venue_billing_profile where id=1"))).thenReturn(List.of());
@@ -213,3 +211,4 @@ class VenueBillingServiceTest {
         when(jdbc.queryForObject(contains("sum(total_paise)"),eq(Long.class),eq(paymentId))).thenReturn(0L);
         assertThrows(ConflictException.class,()->service.issueCreditNote(refundId));
     }
+}
