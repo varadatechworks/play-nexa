@@ -54,3 +54,24 @@ test('verification page shows loading, successful review, errors and empty state
  const page=await source('app/admin/verification/page.tsx');
  for(const pattern of [/Loading verification documents/,/Document \$\{status\.toLowerCase\(\)\} successfully/,/role="alert"/,/role="status"/,/disabled=\{loading\}/,/aria-busy=\{loading\|\|!!busy\}/])assert.match(page,pattern);
 });
+
+test('account services distinguishes history loading, empty, failure and saved confirmation with tenant branding',async()=>{
+ const page=await source('app/account-services/page.tsx');
+ assert.match(page,/useArenaBrand/);
+ assert.doesNotMatch(page,/JNĀPANAM SPORTS ZONE/);
+ assert.match(page,/Loading history/);
+ assert.match(page,/No records yet for this section/);
+ assert.match(page,/role="alert"/);
+ assert.match(page,/role="status" aria-live="polite"/);
+ assert.match(page,/setNotice\(tab===/);
+ assert.match(page,/disabled=\{saving\}/);
+});
+test('front desk separates booking success from errors and inventory loading/empty states',async()=>{
+ const page=await source('app/operations/front-desk/page.tsx');
+ assert.match(page,/Loading equipment availability/);
+ assert.match(page,/No equipment inventory has been recorded/);
+ assert.match(page,/role="alert"/);
+ assert.match(page,/role="status" aria-live="polite"/);
+ assert.match(page,/disabled=\{busy\}/);
+ assert.match(page,/setNotice\('Walk-in booking created:/);
+});
