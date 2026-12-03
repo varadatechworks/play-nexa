@@ -95,3 +95,58 @@ class RecurringSubscriptionServiceTest {
         assertDoesNotThrow(()->service.setEnabled(id,false));
     }
 }
+
+    @Test void nonOwnerCannotCancelAnotherCustomersSubscription() {
+        UUID owner=UUID.randomUUID(),other=UUID.randomUUID(),id=UUID.randomUUID();
+        when(db.queryForList(contains("where id=? and owner_id=?"),any(Object[].class))).thenReturn(List.of());
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertThrows(NotFoundException.class,()->service.cancel(other,id,false));
+
+        verify(gateway,never()).cancel(anyString());
+        verify(db,never()).update(anyString(),any(Object[].class));
+    }
+
+    @Test void cancellingTerminalSubscriptionIsIdempotentWithoutProviderCall() {
+        UUID owner=UUID.randomUUID(),id=UUID.randomUUID();
+        when(db.queryForList(contains("where id=? and owner_id=?"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("status","CANCELLED","provider_subscription_id","sub_terminal")));
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertDoesNotThrow(()->service.cancel(owner,id,false));
+
+        verify(gateway,never()).cancel(anyString());
+        verify(db,never()).update(anyString(),any(Object[].class));
+    }
+
+    @Test void activeSubscriptionIsCancelledAtProviderBeforeLocalStatusChanges() {
+        UUID owner=UUID.randomUUID(),id=UUID.randomUUID();
+        when(db.queryForList(contains("where id=? and owner_id=?"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("status","AUTHENTICATED","provider_subscription_id","sub_active")));
+        var service=new RecurringSubscriptionService(db,gateway,true);
+        var order=inOrder(gateway,db);
+
+        service.cancel(owner,id,false);
+
+        order.verify(gateway).cancel("sub_active");
+        order.verify(db).update(contains("set status='CANCELLED'"),eq(id));
+    }
+
+    @Test void malformedCheckoutTokenIsRejectedBeforeDatabaseLookup() {
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertThrows(NotFoundException.class,()->service.checkout("short-token"));
+
+        verifyNoInteractions(db,gateway);
+    }
+
+    @Test void customerChargeHistoryIsScopedToTheAuthenticatedOwner() {
+        UUID owner=UUID.randomUUID();
+        when(db.queryForList(contains("where a.owner_id=?"),eq(owner))).thenReturn(List.of());
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertTrue(service.charges(owner,false).isEmpty());
+
+        verify(db).queryForList(contains("where a.owner_id=?"),eq(owner));
+    }
+}
