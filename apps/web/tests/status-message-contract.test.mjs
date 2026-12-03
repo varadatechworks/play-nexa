@@ -121,3 +121,18 @@ test('player growth distinguishes success from failure and indicates which form 
  assert.match(page,/busy==="assessment"\?"Saving…"/);
  assert.match(page,/busy==="goal"\?"Saving…"/);
 });
+
+test('operator assignments exposes retry, loading and accessible result states',async()=>{
+ const page=await source('app/admin/operator-assignments/page.tsx');
+ assert.match(page,/role="alert"/);
+ assert.match(page,/role="status" aria-live="polite"/);
+ assert.match(page,/Loading operators and facilities/);
+ assert.match(page,/Loading selected operator assignments/);
+ assert.match(page,/onClick=\{\(\)=>void load\(\)\}/);
+ assert.match(page,/Unable to load assignments — select Edit to retry/);
+});
+test('admin users announces save confirmations and errors accessibly',async()=>{
+ const page=await source('app/admin/users/page.tsx');
+ assert.match(page,/className=\{styles\.notice\} role="status"/);
+ assert.match(page,/className=\{styles\.error\} role="alert"/);
+});
