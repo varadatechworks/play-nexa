@@ -200,4 +200,67 @@ class ShopCounterServiceTest {
             return List.of(mapper.mapRow(rs,0));
         });
     }
+
+    @Test void returnRequiresExistingPaidSourceAndPurchasedVariant() {
+        UUID source=UUID.randomUUID(),variant=UUID.randomUUID(),actor=UUID.randomUUID();
+        var request=new ReturnRequest("ORDER",source,variant,1,"REFUND",null,"Customer return");
+        when(jdbc.queryForList(contains("from commerce_orders where id=? for update"),eq(source)))
+            .thenReturn(List.of());
+        assertThrows(NotFoundException.class,()->service.createReturn(actor,request));
+
+        when(jdbc.queryForList(contains("from commerce_orders where id=? for update"),eq(source)))
+            .thenReturn(List.of(Map.of("status","CONFIRMED","payment_status","UNPAID")));
+        assertThrows(ConflictException.class,()->service.createReturn(actor,request));
+
+        when(jdbc.queryForList(contains("from commerce_orders where id=? for update"),eq(source)))
+            .thenReturn(List.of(Map.of("status","CONFIRMED","payment_status","PAID")));
+        when(jdbc.query(anyString(),any(org.springframework.jdbc.core.RowMapper.class),eq(source),eq(variant)))
+            .thenReturn(List.of());
+        assertThrows(NotFoundException.class,()->service.createReturn(actor,request));
+        verify(jdbc,never()).update(contains("insert into shop_return_requests"),any(Object[].class));
+    }
+
+    @Test void returnCannotExceedUnreturnedPurchasedQuantity() throws Exception {
+        UUID source=UUID.randomUUID(),variant=UUID.randomUUID(),actor=UUID.randomUUID();
+        when(jdbc.queryForList(contains("from commerce_orders where id=? for update"),eq(source)))
+            .thenReturn(List.of(Map.of("status","CONFIRMED","payment_status","PAID")));
+        stubPurchasedItem(source,variant,2,Instant.now().minus(1,java.time.temporal.ChronoUnit.DAYS),30);
+        when(jdbc.queryForObject(contains("coalesce(sum(quantity),0)"),eq(Integer.class),
+            eq("ORDER"),eq(source),eq(variant))).thenReturn(2);
+        var request=new ReturnRequest("ORDER",source,variant,1,"REFUND",null,"Customer return");
+
+        assertThrows(ConflictException.class,()->service.createReturn(actor,request));
+
+        verify(jdbc,never()).update(contains("insert into shop_return_requests"),any(Object[].class));
+    }
+
+    @Test void returnIsRejectedAfterTheConfiguredReturnWindowExpires() throws Exception {
+        UUID source=UUID.randomUUID(),variant=UUID.randomUUID(),actor=UUID.randomUUID();
+        when(jdbc.queryForList(contains("from commerce_orders where id=? for update"),eq(source)))
+            .thenReturn(List.of(Map.of("status","CONFIRMED","payment_status","PAID")));
+        stubPurchasedItem(source,variant,2,Instant.now().minus(45,java.time.temporal.ChronoUnit.DAYS),30);
+        when(jdbc.queryForObject(contains("coalesce(sum(quantity),0)"),eq(Integer.class),
+            eq("ORDER"),eq(source),eq(variant))).thenReturn(0);
+        var request=new ReturnRequest("ORDER",source,variant,1,"REFUND",null,"Customer return");
+
+        assertThrows(ConflictException.class,()->service.createReturn(actor,request));
+
+        verify(jdbc,never()).update(contains("insert into shop_return_requests"),any(Object[].class));
+    }
+
+    private void stubPurchasedItem(UUID source,UUID variant,int quantity,Instant purchasedAt,int returnWindowDays) throws Exception {
+        when(jdbc.query(anyString(),any(org.springframework.jdbc.core.RowMapper.class),eq(source),eq(variant)))
+            .thenAnswer(invocation->{
+                var mapper=(org.springframework.jdbc.core.RowMapper<Object>)invocation.getArgument(1);
+                var rs=mock(java.sql.ResultSet.class);
+                when(rs.getInt("quantity")).thenReturn(quantity);
+                when(rs.getLong("tax_paise")).thenReturn(100L*quantity);
+                when(rs.getLong("unit_price_paise")).thenReturn(1000L);
+                when(rs.getTimestamp("created_at")).thenReturn(java.sql.Timestamp.from(purchasedAt));
+                when(rs.getObject("customer_user_id",UUID.class)).thenReturn(null);
+                when(rs.getString("mobile")).thenReturn("9999999999");
+                when(rs.getInt("return_window_days")).thenReturn(returnWindowDays);
+                return List.of(mapper.mapRow(rs,0));
+            });
+    }
 }
