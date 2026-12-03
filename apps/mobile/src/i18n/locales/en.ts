@@ -144,7 +144,7 @@ const en = {
     operationsDescription:'Verify bookings, collect payments and manage check-in or checkout.',
     counterDescription:'Handle shop counter orders, fulfilment and walk-in sales.',
     subscriptionsDescription:'Manage membership renewals and training instalments.',
-    destination: 'YOUR SPORTS DESTINATION', welcome: 'Welcome, {{name}}', welcomeGuest: 'Welcome to {{name}}', atJnapanam: 'AT YOUR ARENA', bookNow: 'Book now', sportsUnavailable: 'Sports will appear when the backend is available.', headline: 'Play. Train. Compete.',
+    destination: 'YOUR SPORTS DESTINATION', welcome: 'Welcome, {{name}}', welcomeGuest: 'Welcome to {{name}}', atJnapanam: 'AT YOUR ARENA', bookNow: 'Book now', sportsUnavailable: 'No sports are published by this arena yet.', sportsLoadError:'We could not load sports. Check your connection and try again.', retry:'Retry', headline: 'Play. Train. Compete.',
     description: 'Book sports facilities, join training programs and participate in local tournaments.',
     bookSlot: 'Book a Sports Slot', chooseSport: 'Choose your sport',
     swimming: 'Swimming', swimmingDescription: 'Pool sessions and coaching',
