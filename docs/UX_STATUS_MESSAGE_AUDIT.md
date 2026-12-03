@@ -1,6 +1,6 @@
 # PlayNexa UI/UX Status Feedback Audit
 
-**Audit date:** 2026-12-03  
+**Audit date:** 2026-12-04  
 **Scope:** Source-level review of 42 web route files and 21 Expo mobile screen files on `main`.  
 **Important:** This is a code/UI-state audit, not a completed browser screenshot review, physical-device accessibility session, or customer UAT sign-off.
 
@@ -94,49 +94,49 @@ Public static routes do not need artificial spinners. Data-backed routes must ne
 
 ## Regression and CI evidence
 
-Latest successful page-quality run (PR #43):
+Latest successful page-quality run (PR #43; web/mobile/platform contract suites are separate from the latest backend run):
 
 | Suite | Tests | Passed | Failed |
 |---|---:|---:|---:|
 |---|---:|---:|---:|
 | Web Node contract tests | 102 | 102 | 0 |
 | Mobile contract tests | 34 | 34 | 0 |
-| Backend unit + PostgreSQL integration tests | 381 | 381 | 0 |
+| Backend unit + PostgreSQL integration tests (PR #63) | 426 | 426 | 0 |
 | Platform contract tests | 47 | 47 | 0 |
 
-The latest full backend coverage report (PR #53 CI run) measured 433 classes after coverage-driven tests for VenueBillingService, ShopCounterService, RecurringSubscriptionService, VenuePricingService, CommerceAdminService and BookingService:
+The latest full backend coverage report (PR #63 CI run) measured 433 classes after the latest coverage-driven service and workflow tests:
 
 | Backend metric | Covered | Total | Coverage |
 |---|---:|---:|---:|
-| Instructions | 30,323 | 50,760 | 59.74% |
-| Branches | 2,011 | 4,295 | 46.82% |
-| Lines | 3,439 | 5,282 | 65.11% |
+| Instructions | 31,553 | 50,760 | 62.16% |
+| Branches | 2,086 | 4,295 | 48.57% |
+| Lines | 3,526 | 5,282 | 66.76% |
 
-The JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47162422831).
+The PR #63 backend run executed 426 tests with zero failures/errors. Its JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47185084221).
 
 **Coverage limitation:** web/mobile contract test counts are not web/mobile line-coverage percentages. Those packages currently do not publish a trustworthy application-source line/branch coverage report. Do not report the backend percentages as whole-product coverage.
 
 
 ### Next backend test targets from the latest JaCoCo class report
 
-Coverage-driven tests have moved VenuePricingService and CommerceAdminService out of the top missed-instruction group. ShopCounterService improved from 1,112 to 794 missed instructions after the latest sale/payment lifecycle tests.
+The latest run reduced VenueBillingService from 1,029 to 892 missed instructions, RecurringSubscriptionService from 878 to 687, TournamentService from 668 to 615, and BookingService from 674 to 466. ShopCounterService remains at 794 missed instructions.
 
-| Class | Missed instructions | Missed branches / total |
+| Class | Missed instructions | Missed branches |
 |---|---:|---:|
-| VenueBillingService | 1,029 | 82 / 148 |
-| RecurringSubscriptionService | 878 | 93 / 126 |
-| ShopCounterService | 794 | 59 / 112 |
-| BookingService | 674 | 117 / 170 |
-| TournamentService | 668 | 92 / 140 |
-| Release1Service | 591 | 22 / 22 |
-| AdvancedLifecycleService | 582 | 6 / 6 |
-| RazorpayGateway | 536 | 103 / 170 |
-| DailyBookingDigestJob | 529 | 54 / 54 |
-| CommerceService | 511 | 47 / 86 |
-| PaymentService | 441 | 106 / 306 |
-| Release1OperationsService | 434 | 14 / 14 |
+| VenueBillingService | 892 | 80 |
+| ShopCounterService | 794 | 59 |
+| RecurringSubscriptionService | 687 | 72 |
+| TournamentService | 615 | 86 |
+| RazorpayGateway | 536 | 103 |
+| DailyBookingDigestJob | 529 | 54 |
+| CommerceService | 511 | 47 |
+| BookingService | 466 | 92 |
+| PaymentService | 441 | 106 |
+| Release1OperationsService | 434 | 14 |
+| TrainingService | 399 | 56 |
+| OperatorAssignmentService | 347 | 33 |
 
-Next, prioritize remaining VenueBillingService and RecurringSubscriptionService paths, followed by TournamentService, Release1Service/AdvancedLifecycleService and RazorpayGateway. Preserve authorization, payment, inventory and tenant-scope invariants; do not add coverage-only assertions that bypass behavior.
+Next, prioritize VenueBillingService and ShopCounterService business branches, followed by RecurringSubscriptionService and TournamentService. For each, add scenario-based tests for validation, authorization, not-found/conflict, persistence boundaries, idempotency and failure paths. Preserve tenant and payment invariants; do not add coverage-only assertions that bypass behavior.
 
 ## Remaining release gates
 
