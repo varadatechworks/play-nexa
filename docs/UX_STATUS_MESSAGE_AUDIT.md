@@ -37,13 +37,13 @@ For web, use appropriate `role="status"` / `role="alert"` live regions. For Reac
 | `/billing-profile` | Billing detail load/save feedback and accessible error/success states. |
 | `/billing-documents/[id]` | Receipt/invoice loading, download and invoice-request error handling. |
 | `/subscriptions` | Subscription loading/error/empty and action feedback. |
-| `/memberships` | Membership flow delegates to the customer membership experience. |
+| `/memberships` | Public membership-plan catalogue; loading, retryable error and empty state via `LiveMemberships`; PR #38. |
 | `/shop` | Resilient settings/catalogue/cart loading, partial failures, checkout and payment-due feedback. |
 | `/shop-counter` | Order/product/sale/return load errors and action notices. |
 | `/tenant-invitation` | Accepting state, active-membership confirmation and expired/missing invitation alerts. |
 | `/operations` | Booking queue plus incident/equipment/handover partial-load errors, retry, empty states and save confirmations; PR #40. |
 | `/operations/front-desk` | Walk-in pending/success/error and equipment loading/empty/retry states; PR #36. |
-| `/app` | Public arena app-download/release destination. |
+| `/app` | Public arena app-download/release lookup; loading/status/error and retry after failed release lookup; PR #43. |
 | `/admin` | Admin console loading/access guard and section-level data errors. |
 | `/admin/app-management` | Retryable error when release policy cannot load; no longer silently blank; PR #36. |
 | `/admin/arena-branding` | Loading, save success and error states. |
@@ -60,7 +60,7 @@ For web, use appropriate `role="status"` / `role="alert"` live regions. For Reac
 | `/admin/release-readiness` | Independent support/payment data loading and partial-failure reporting. |
 | `/admin/subscriptions` | Subscription/charge loading, error and action feedback. |
 | `/admin/tenant-memberships` | Membership loading, permission and mutation feedback. |
-| `/admin/uat-otp` | Utility route; verify intended route behavior during browser UAT. |
+| `/admin/uat-otp` | Intentionally returns not-found; fixed-OTP administration is not exposed on the live production site. |
 | `/admin/users` | Loading, error and save/role-update announcements; PR #42. |
 | `/admin/verification` | Loading-before-empty, review success and accessible error feedback; PR #34. |
 
