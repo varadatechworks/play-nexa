@@ -245,4 +245,49 @@ class VenueBillingServiceTest {
 
         verifyNoInteractions(jdbc,bookings);
     }
-}
+
+    @Test void creditNoteIssuanceIsIdempotentForTheSameRefund() {
+        UUID refundId=UUID.randomUUID(),paymentId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        when(order.getId()).thenReturn(paymentId);
+        PaymentRefund refund=mock(PaymentRefund.class);
+        when(refund.getStatus()).thenReturn(RefundStatus.PROCESSED);
+        when(refund.getPaymentOrder()).thenReturn(order);
+        when(refunds.findById(refundId)).thenReturn(Optional.of(refund));
+        Map<String,Object> existing=Map.of("documentNumber","JNZ26-00000009","state","ISSUED","totalPaise",500L);
+        when(jdbc.queryForList(contains("kind='INVOICE' and state='ISSUED'"),eq(paymentId)))
+            .thenReturn(List.of(Map.of("total_paise",1000L,"tax_paise",100L,"document_number","JNZ26-00000001","original_data","{}")));
+        when(jdbc.queryForList(contains("where refund_id=? and kind='CREDIT_NOTE'"),eq(refundId)))
+            .thenReturn(List.of(existing));
+
+        assertEquals(existing,service.issueCreditNote(refundId));
+        verify(jdbc,never()).update(contains("insert into venue_billing_documents"),any(Object[].class));
+    }
+
+    @Test void creditNoteProratesTaxAndPersistsIssuedDocumentForPartialRefund() {
+        UUID refundId=UUID.randomUUID(),paymentId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        when(order.getId()).thenReturn(paymentId);
+        PaymentRefund refund=mock(PaymentRefund.class);
+        when(refund.getStatus()).thenReturn(RefundStatus.PROCESSED);
+        when(refund.getPaymentOrder()).thenReturn(order);
+        when(refund.getAmountPaise()).thenReturn(500L);
+        when(refund.getReason()).thenReturn("No-show refund");
+        when(refunds.findById(refundId)).thenReturn(Optional.of(refund));
+        String original="{\\"componentMode\\":\\"CGST_SGST\\",\\"supplier\\":{\\"legalName\\":\\"Arena Pvt Ltd\\"},\\"recipientName\\":\\"Customer\\",\\"recipientAddress\\":\\"Bengaluru\\",\\"recipientStateCode\\":\\"29\\",\\"placeOfSupplyStateCode\\":\\"29\\",\\"recipientGstin\\":null}";
+        when(jdbc.queryForList(contains("kind='INVOICE' and state='ISSUED'"),eq(paymentId)))
+            .thenReturn(List.of(Map.of("total_paise",1000L,"tax_paise",100L,"document_number","JNZ26-00000001","original_data",original)));
+        when(jdbc.queryForList(contains("where refund_id=? and kind='CREDIT_NOTE'"),eq(refundId)))
+            .thenReturn(List.of());
+        when(jdbc.queryForObject(contains("sum(total_paise)"),eq(Long.class),eq(paymentId))).thenReturn(0L);
+        when(jdbc.queryForObject(contains("sum(tax_paise)"),eq(Long.class),eq(paymentId))).thenReturn(0L);
+        when(jdbc.queryForObject("select nextval('venue_billing_document_seq')",Long.class)).thenReturn(10L);
+
+        Map<String,Object> result=service.issueCreditNote(refundId);
+
+        assertEquals("ISSUED",result.get("state"));
+        assertEquals(500L,result.get("totalPaise"));
+        verify(jdbc).update(contains("insert into venue_billing_documents"),any(Object[].class));
+        verify(jdbc).update(contains("insert into venue_billing_email_deliveries"),any(Object[].class));
+    }
+}\n
