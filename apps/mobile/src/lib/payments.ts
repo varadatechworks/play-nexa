@@ -40,7 +40,8 @@ async function processOrder(order: PaymentOrder): Promise<PaymentOrder> {
   // Android/iOS return URI must be registered by the native app scheme.
   // AuthSession closes the browser after the verified checkout page navigates
   // to this URI. Never treat a deep link as evidence that money was captured.
-  const scheme = Constants.expoConfig?.scheme || 'playnexa';
+  const configuredScheme = Constants.expoConfig?.scheme;
+  const scheme = (Array.isArray(configuredScheme) ? configuredScheme[0] : configuredScheme) || 'playnexa';
   const returnUrl = Linking.createURL('payment-return', { scheme });
   await WebBrowser.openAuthSessionAsync(`${API_URL}${session.path}`, returnUrl);
 
