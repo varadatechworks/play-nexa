@@ -94,7 +94,6 @@ class RecurringSubscriptionServiceTest {
         assertDoesNotThrow(()->service.setEnabled(id,true));
         assertDoesNotThrow(()->service.setEnabled(id,false));
     }
-}
 
     @Test void nonOwnerCannotCancelAnotherCustomersSubscription() {
         UUID owner=UUID.randomUUID(),other=UUID.randomUUID(),id=UUID.randomUUID();
