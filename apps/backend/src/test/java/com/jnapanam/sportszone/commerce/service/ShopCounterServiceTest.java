@@ -146,4 +146,58 @@ class ShopCounterServiceTest {
         assertEquals("DELIVERED",service.fulfil(actor,id).get("status"));
         verify(notifications).lifecycle(eq(user),eq("COMMERCE"),eq("Shop order delivered"),contains("PX-100"));
     }
+
+    @Test void pendingRefundCanBeApprovedAndReturnsPersistedState() {
+        UUID id=UUID.randomUUID(),approver=UUID.randomUUID();
+        stubReturnStates(id,"PENDING_APPROVAL","APPROVED");
+        assertEquals("APPROVED",service.approveRefund(approver,id).status());
+        verify(jdbc).update(contains("set status='APPROVED'"),eq(approver),eq(id));
+    }
+
+    @Test void pendingRefundCanBeRejectedAndReturnsPersistedState() {
+        UUID id=UUID.randomUUID(),approver=UUID.randomUUID();
+        stubReturnStates(id,"PENDING_APPROVAL","REJECTED");
+        assertEquals("REJECTED",service.rejectRefund(approver,id).status());
+        verify(jdbc).update(contains("set status='REJECTED'"),eq(approver),eq(id));
+    }
+
+    @Test void approvedRefundCanBeCompletedAndPreservesOriginalApprover() {
+        UUID id=UUID.randomUUID(),approver=UUID.randomUUID();
+        stubReturnStates(id,"APPROVED","COMPLETED");
+        assertEquals("COMPLETED",service.completeRefund(approver,id).status());
+        verify(jdbc).update(contains("set status='COMPLETED',approved_by=coalesce(approved_by,?)"),eq(approver),eq(id));
+    }
+
+    @Test void pendingRefundCannotBeCompletedBeforeApproval() {
+        UUID id=UUID.randomUUID();
+        stubReturnStates(id,"PENDING_APPROVAL");
+        assertThrows(ConflictException.class,()->service.completeRefund(UUID.randomUUID(),id));
+        verify(jdbc,never()).update(contains("set status='COMPLETED'"),any(Object[].class));
+    }
+
+    private void stubReturnStates(UUID id,String... statuses) {
+        java.util.concurrent.atomic.AtomicInteger calls=new java.util.concurrent.atomic.AtomicInteger();
+        when(jdbc.query(anyString(),any(org.springframework.jdbc.core.RowMapper.class),eq(id))).thenAnswer(invocation->{
+            int index=Math.min(calls.getAndIncrement(),statuses.length-1);
+            var mapper=(org.springframework.jdbc.core.RowMapper<ReturnResponse>)invocation.getArgument(1);
+            java.sql.ResultSet rs=mock(java.sql.ResultSet.class);
+            UUID source=UUID.randomUUID(),variant=UUID.randomUUID(),requester=UUID.randomUUID();
+            when(rs.getTimestamp("reviewed_at")).thenReturn(null);
+            when(rs.getTimestamp("completed_at")).thenReturn(null);
+            when(rs.getTimestamp("requested_at")).thenReturn(java.sql.Timestamp.from(java.time.Instant.now()));
+            when(rs.getObject("id",UUID.class)).thenReturn(id);
+            when(rs.getObject("source_id",UUID.class)).thenReturn(source);
+            when(rs.getObject("variant_id",UUID.class)).thenReturn(variant);
+            when(rs.getObject("replacement_variant_id",UUID.class)).thenReturn(null);
+            when(rs.getObject("requested_by",UUID.class)).thenReturn(requester);
+            when(rs.getObject("approved_by",UUID.class)).thenReturn(null);
+            when(rs.getString("source_type")).thenReturn("ORDER");
+            when(rs.getString("resolution")).thenReturn("REFUND");
+            when(rs.getString("reason")).thenReturn("Customer request");
+            when(rs.getString("status")).thenReturn(statuses[index]);
+            when(rs.getInt("quantity")).thenReturn(1);
+            when(rs.getLong("amount_paise")).thenReturn(500L);
+            return List.of(mapper.mapRow(rs,0));
+        });
+    }
 }
