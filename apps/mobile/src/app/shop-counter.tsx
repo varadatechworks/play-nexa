@@ -49,7 +49,7 @@ export default function ShopCounterScreen(){
     <View style={styles.heading}><View><Text style={styles.eyebrow}>{t("mobileCounter.eyebrow")}</Text><Text style={styles.title}>{t("mobileCounter.title")}</Text></View><Pressable style={styles.refresh} onPress={()=>void load()}><MaterialCommunityIcons name="refresh" size={23} color={BrandColors.primary}/></Pressable></View>
     <Text style={styles.muted}>{t("mobileCounter.description")}</Text>
     <View style={styles.tabs}>{(['ORDERS','WALK_IN'] as Tab[]).map(value=><Pressable key={value} onPress={()=>setTab(value)} style={[styles.tab,tab===value&&styles.tabActive]}><Text style={[styles.tabText,tab===value&&styles.tabTextActive]}>{value==='ORDERS'?t('mobileCounter.orders'):t('mobileCounter.walkIn')}</Text></Pressable>)}</View>
-    {!!error&&<Text style={styles.error}>{error}</Text>}
+    {!!error&&<Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
     {loading?<ActivityIndicator color={BrandColors.accent}/>:tab==='ORDERS'?<>
       <View style={styles.search}><MaterialCommunityIcons name="magnify" size={20} color={BrandColors.textSecondary}/><TextInput value={query} onChangeText={setQuery} placeholder={t("mobileCounter.search")} style={styles.searchInput}/></View>
       <Text style={styles.count}>{t("mobileCounter.orderCount",{count:visibleOrders.length})}</Text>

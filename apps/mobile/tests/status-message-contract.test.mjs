@@ -61,3 +61,15 @@ test('mobile password reset validates input and separates pending, success and e
  assert.match(screen,/shortPassword/);
  for(const locale of [en,kn])for(const key of ['requestSuccess:','resetSuccess:','invalidMobile:','invalidOtp:','failed:'])assert.ok(locale.includes(key),key);
 });
+
+test('mobile commerce, memberships, training, tournaments and notification feedback is announced accessibly',async()=>{
+ const pages=['tournaments.tsx','training.tsx','memberships.tsx','notifications.tsx','shop.tsx','shop-counter.tsx','subscriptions.tsx'];
+ for(const file of pages){
+  const page=await source('src/app/'+file);
+  assert.match(page,/accessibilityRole="alert" accessibilityLiveRegion="polite"/,file+' error announcement');
+ }
+ for(const file of ['tournaments.tsx','training.tsx','memberships.tsx']){
+  const page=await source('src/app/'+file);
+  assert.match(page,/accessibilityLiveRegion="polite"/,file+' success announcement');
+ }
+});

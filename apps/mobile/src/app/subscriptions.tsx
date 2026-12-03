@@ -76,7 +76,7 @@ export default function SubscriptionsScreen(){
   <Text style={styles.title}>Memberships & training installments</Text>
   <Text style={styles.description}>Recurring payments require explicit consent and a Razorpay mandate. One-time purchases remain available.</Text>
   {!config.enabled&&<Text style={styles.warning}>Recurring billing is disabled until Razorpay Subscriptions UAT passes. You cannot start new automatic charges.</Text>}
-  {error!==''&&<Text style={styles.error}>{error}</Text>}
+  {error!==''&&<Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
   {loading&&<ActivityIndicator color={BrandColors.primary}/>}
   {!user&&<Pressable style={styles.button} onPress={()=>router.push('/login')}><Text style={styles.buttonText}>Log in to subscribe</Text></Pressable>}
   {offers.map(o=><View key={o.id} style={styles.card}>
