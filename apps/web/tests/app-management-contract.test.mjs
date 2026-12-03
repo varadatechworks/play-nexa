@@ -13,14 +13,14 @@ test('admin system nav links to App Management and exposes update policy control
  assert.match(page,/Save app settings/);
  assert.match(page,/api\/v1\/admin\/app-management/);
 });
-test('permanent QR and Android download page always point to /app and resolve backend',async()=>{
+test('permanent Android download page resolves per-arena branding and app release policy',async()=>{
  const page=await source('app/app/page.tsx');
  const admin=await source('app/admin/app-management/page.tsx');
- const qr=await source('public/app-download-qr.svg');
+ assert.match(page,/useArenaBrand/);
+ assert.match(page,/NEXT_PUBLIC_ARENA_ANDROID_ENABLED/);
  assert.match(page,/api\/v1\/public\/app-release\/android/);
  assert.match(page,/api\/v1\/public\/app-download\/android/);
- assert.match(admin,/fixedLink="https:\/\/jnapanam\.in\/app"/);
- assert.match(qr,/viewBox="0 0 33 33"/);
- assert.match(qr,/https:\/\/jnapanam.in\/app/);
- assert.doesNotMatch(qr,/drive\.google\.com/);
+ assert.match(admin,/window\.location\.origin\+"\/app"/);
+ assert.match(admin,/QR artwork must be generated for this arena/);
+ assert.doesNotMatch(page,/app-download-qr\.svg/);
 });
