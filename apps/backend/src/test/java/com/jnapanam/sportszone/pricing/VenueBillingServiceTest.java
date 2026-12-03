@@ -211,4 +211,38 @@ class VenueBillingServiceTest {
         when(jdbc.queryForObject(contains("sum(total_paise)"),eq(Long.class),eq(paymentId))).thenReturn(0L);
         assertThrows(ConflictException.class,()->service.issueCreditNote(refundId));
     }
+    @Test void adminReceiptIncludesBillingDocumentsAndRefundHistory() {
+        UUID paymentId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        when(order.getReceiptNumber()).thenReturn("PN-RECEIPT-42");
+        when(order.getStatus()).thenReturn(PaymentStatus.PAID);
+        when(order.getAmountPaise()).thenReturn(12500L);
+        when(order.getPurpose()).thenReturn(PaymentPurpose.MEMBERSHIP);
+        when(orders.findById(paymentId)).thenReturn(Optional.of(order));
+        List<Map<String,Object>> documents=List.of(Map.of("kind","RECEIPT","state","ISSUED"));
+        List<Map<String,Object>> returns=List.of(Map.of("status","PROCESSED","amountPaise",500L));
+        when(jdbc.queryForList(contains("from venue_billing_documents where payment_order_id=?"),eq(paymentId)))
+            .thenReturn(documents);
+        when(jdbc.queryForList(contains("from payment_refunds where payment_order_id=?"),eq(paymentId)))
+            .thenReturn(returns);
+
+        Map<String,Object> result=service.receipt(null,paymentId,true);
+
+        assertEquals("PN-RECEIPT-42",result.get("receiptNumber"));
+        assertEquals("PAID",result.get("status"));
+        assertEquals(12500L,result.get("paymentAmountPaise"));
+        assertEquals(documents,result.get("documents"));
+        assertEquals(returns,result.get("refunds"));
+        verify(bookings,never()).findById(any());
+    }
+
+    @Test void receiptLookupReportsMissingPaymentWithoutReadingDocuments() {
+        UUID paymentId=UUID.randomUUID();
+        when(orders.findById(paymentId)).thenReturn(Optional.empty());
+
+        assertThrows(com.jnapanam.sportszone.common.exception.NotFoundException.class,
+            ()->service.receipt(UUID.randomUUID(),paymentId,false));
+
+        verifyNoInteractions(jdbc,bookings);
+    }
 }
