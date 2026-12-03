@@ -37,33 +37,33 @@ class VenuePricingServiceTest {
 
     @Test void siteWidePriceRuleCannotSpecifyTarget(){
         var rule=new VenuePricingService.PriceRuleInput("Site",VenuePriceCalculator.Scope.SITE,"COURT",
-            VenuePriceCalculator.Adjustment.ADD_FIXED,BigDecimal.TEN,1,null,null,null,null,null);
+            VenuePriceCalculator.Adjustment.ADD_AMOUNT,BigDecimal.TEN,1,null,null,null,null,null);
         assertThrows(BadRequestException.class,()->service.savePrice(null,rule));
         verifyNoInteractions(jdbc);
     }
 
     @Test void nonSitePriceRuleRequiresAnExistingScopedTarget(){
         var missing=new VenuePricingService.PriceRuleInput("Sport",VenuePriceCalculator.Scope.SPORT," ",
-            VenuePriceCalculator.Adjustment.ADD_FIXED,BigDecimal.TEN,1,null,null,null,null,null);
+            VenuePriceCalculator.Adjustment.ADD_AMOUNT,BigDecimal.TEN,1,null,null,null,null,null);
         assertThrows(BadRequestException.class,()->service.savePrice(null,missing));
         var unknown=new VenuePricingService.PriceRuleInput("Sport",VenuePriceCalculator.Scope.SPORT,"UNKNOWN",
-            VenuePriceCalculator.Adjustment.ADD_FIXED,BigDecimal.TEN,1,null,null,null,null,null);
+            VenuePriceCalculator.Adjustment.ADD_AMOUNT,BigDecimal.TEN,1,null,null,null,null,null);
         when(jdbc.queryForObject(contains("select exists(select 1 from sports"),eq(Boolean.class),eq("UNKNOWN"))).thenReturn(false);
         assertThrows(BadRequestException.class,()->service.savePrice(null,unknown));
     }
 
     @Test void priceRulesRejectReversedDatesAndOvernightWindows(){
         var dates=new VenuePricingService.PriceRuleInput("Bad dates",VenuePriceCalculator.Scope.SITE,null,
-            VenuePriceCalculator.Adjustment.ADD_FIXED,BigDecimal.TEN,1,LocalDate.of(2026,7,2),LocalDate.of(2026,7,1),null,null,null);
+            VenuePriceCalculator.Adjustment.ADD_AMOUNT,BigDecimal.TEN,1,LocalDate.of(2026,7,2),LocalDate.of(2026,7,1),null,null,null);
         assertThrows(BadRequestException.class,()->service.savePrice(null,dates));
         var times=new VenuePricingService.PriceRuleInput("Bad times",VenuePriceCalculator.Scope.SITE,null,
-            VenuePriceCalculator.Adjustment.ADD_FIXED,BigDecimal.TEN,1,null,null,LocalTime.of(20,0),LocalTime.of(8,0),null);
+            VenuePriceCalculator.Adjustment.ADD_AMOUNT,BigDecimal.TEN,1,null,null,LocalTime.of(20,0),LocalTime.of(8,0),null);
         assertThrows(BadRequestException.class,()->service.savePrice(null,times));
         verifyNoInteractions(jdbc);
     }
 
     @Test void priceRulesRejectNegativeAndOverOneHundredPercentAdjustments(){
-        assertThrows(BadRequestException.class,()->service.savePrice(null,sitePrice(new BigDecimal("-1"),VenuePriceCalculator.Adjustment.ADD_FIXED)));
+        assertThrows(BadRequestException.class,()->service.savePrice(null,sitePrice(new BigDecimal("-1"),VenuePriceCalculator.Adjustment.ADD_AMOUNT)));
         assertThrows(BadRequestException.class,()->service.savePrice(null,sitePrice(new BigDecimal("100.01"),VenuePriceCalculator.Adjustment.DISCOUNT_PERCENT)));
         verifyNoInteractions(jdbc);
     }
@@ -74,7 +74,7 @@ class VenuePricingServiceTest {
         assertNotNull(created);
         UUID missing=UUID.randomUUID();
         when(jdbc.update(contains("update venue_price_rules"),any(Object[].class))).thenReturn(0);
-        assertThrows(NotFoundException.class,()->service.savePrice(missing,sitePrice(new BigDecimal("10"),VenuePriceCalculator.Adjustment.ADD_FIXED)));
+        assertThrows(NotFoundException.class,()->service.savePrice(missing,sitePrice(new BigDecimal("10"),VenuePriceCalculator.Adjustment.ADD_AMOUNT)));
     }
 
     @Test void taxRulesRejectRatesOutsideSupportedRangeAndReversedDates(){
