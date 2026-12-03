@@ -101,42 +101,42 @@ Latest successful page-quality run (PR #43; web/mobile/platform contract suites 
 |---|---:|---:|---:|
 | Web Node contract tests | 102 | 102 | 0 |
 | Mobile contract tests | 34 | 34 | 0 |
-| Backend unit + PostgreSQL integration tests (PR #63) | 426 | 426 | 0 |
+| Backend unit + PostgreSQL integration tests (PR #68) | 439 | 439 | 0 |
 | Platform contract tests | 47 | 47 | 0 |
 
-The latest full backend coverage report (PR #63 CI run) measured 433 classes after the latest coverage-driven service and workflow tests:
+The latest full backend coverage report (PR #68 CI run) measured 433 classes after the credit-note idempotency and partial-refund issuance tests:
 
 | Backend metric | Covered | Total | Coverage |
 |---|---:|---:|---:|
-| Instructions | 31,553 | 50,760 | 62.16% |
-| Branches | 2,086 | 4,295 | 48.57% |
-| Lines | 3,526 | 5,282 | 66.76% |
+| Instructions | 32,517 | 50,760 | 64.06% |
+| Branches | 2,154 | 4,295 | 50.15% |
+| Lines | 3,628 | 5,282 | 68.69% |
 
-The PR #63 backend run executed 426 tests with zero failures/errors. Its JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47185084221).
+The PR #68 backend run executed 439 tests with zero failures/errors. Its JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47188223127); PR #67 separately passed 440 tests with 68.52% backend line coverage, including the ShopCounter refund lifecycle tests.
 
 **Coverage limitation:** web/mobile contract test counts are not web/mobile line-coverage percentages. Those packages currently do not publish a trustworthy application-source line/branch coverage report. Do not report the backend percentages as whole-product coverage.
 
 
 ### Next backend test targets from the latest JaCoCo class report
 
-The latest run reduced VenueBillingService from 1,029 to 892 missed instructions, RecurringSubscriptionService from 878 to 687, TournamentService from 668 to 615, and BookingService from 674 to 466. ShopCounterService remains at 794 missed instructions.
+PR #66 added 10 backend tests over the PR #63 baseline and raised measured backend line coverage from 66.76% to 68.52% on PR #67 and 68.69% on PR #68. The next highest missed-instruction targets are:
 
 | Class | Missed instructions | Missed branches |
 |---|---:|---:|
-| VenueBillingService | 892 | 80 |
 | ShopCounterService | 794 | 59 |
 | RecurringSubscriptionService | 687 | 72 |
-| TournamentService | 615 | 86 |
+| TournamentService | 615 | 85 |
+| VenueBillingService | 556 | 72 |
 | RazorpayGateway | 536 | 103 |
-| DailyBookingDigestJob | 529 | 54 |
 | CommerceService | 511 | 47 |
 | BookingService | 466 | 92 |
 | PaymentService | 441 | 106 |
 | Release1OperationsService | 434 | 14 |
-| TrainingService | 399 | 56 |
+| TrainingService | 398 | 55 |
 | OperatorAssignmentService | 347 | 33 |
+| AdvancedLifecycleService | 314 | 0 |
 
-Next, prioritize VenueBillingService and ShopCounterService business branches, followed by RecurringSubscriptionService and TournamentService. For each, add scenario-based tests for validation, authorization, not-found/conflict, persistence boundaries, idempotency and failure paths. Preserve tenant and payment invariants; do not add coverage-only assertions that bypass behavior.
+PR #67 targets the ShopCounterService refund-review lifecycle. Continue with remaining purchase/return branches and then RecurringSubscriptionService, TournamentService, RazorpayGateway and payment reconciliation. Prefer behavior-level validation, authorization, idempotency and persistence-boundary tests over line-only assertions.
 
 ## Remaining release gates
 
