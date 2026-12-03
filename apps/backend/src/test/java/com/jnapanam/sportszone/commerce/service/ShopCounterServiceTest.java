@@ -206,15 +206,11 @@ class ShopCounterServiceTest {
         UUID source=UUID.randomUUID(),variant=UUID.randomUUID(),actor=UUID.randomUUID();
         var request=new ReturnRequest("ORDER",source,variant,1,"REFUND",null,"Customer return");
         when(jdbc.queryForList(contains("from commerce_orders where id=? for update"),eq(source)))
-            .thenReturn(List.of());
+            .thenReturn(List.of(),List.of(Map.of("status","CONFIRMED","payment_status","UNPAID")),
+                List.of(Map.of("status","CONFIRMED","payment_status","PAID")));
         assertThrows(NotFoundException.class,()->service.createReturn(actor,request));
-
-        when(jdbc.queryForList(contains("from commerce_orders where id=? for update"),eq(source)))
-            .thenReturn(List.of(Map.of("status","CONFIRMED","payment_status","UNPAID")));
         assertThrows(ConflictException.class,()->service.createReturn(actor,request));
 
-        when(jdbc.queryForList(contains("from commerce_orders where id=? for update"),eq(source)))
-            .thenReturn(List.of(Map.of("status","CONFIRMED","payment_status","PAID")));
         when(jdbc.query(anyString(),any(org.springframework.jdbc.core.RowMapper.class),eq(source),eq(variant)))
             .thenReturn(List.of());
         assertThrows(NotFoundException.class,()->service.createReturn(actor,request));
