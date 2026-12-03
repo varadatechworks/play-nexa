@@ -178,7 +178,7 @@ export default function ProfileScreen(){
        <TextInput style={styles.input} secureTextEntry autoComplete="new-password" value={newPassword} onChangeText={setNewPassword} editable={!changingPassword}/>
        <Text style={styles.label}>{t('mobileProfile.confirmPassword')}</Text>
        <TextInput style={styles.input} secureTextEntry autoComplete="new-password" value={confirmPassword} onChangeText={setConfirmPassword} editable={!changingPassword}/>
-       {!!passwordError&&<Text style={styles.error}>{passwordError}</Text>}
+       {!!passwordError&&<Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{passwordError}</Text>}
        <Pressable style={[styles.primary,changingPassword&&styles.disabled]} disabled={changingPassword} onPress={()=>void changePassword()}>
          <Text style={styles.primaryText}>{t('mobileProfile.changePassword')}</Text>
        </Pressable>
