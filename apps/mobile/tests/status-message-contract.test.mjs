@@ -71,6 +71,6 @@ test('mobile login, bookings, profile, growth and operations announce errors and
  const checkin=await source('src/app/checkin.tsx');
  for(const [name,page] of [['login',login],['bookings',bookings],['profile',profile],['growth',growth],['operations',operations]])assert.match(page,/accessibilityRole="alert" accessibilityLiveRegion="assertive"/,name+' error');
  assert.match(bookings,/accessibilityLiveRegion="polite" style=\{styles\.message\}/);
- assert.match(operations,/accessibilityLiveRegion="polite" style=\{styles\.notice\}/);
+ assert.match(operations,/!!notice && <Text[^>]*accessibilityLiveRegion="polite"/);
  assert.match(checkin,/accessibilityLiveRegion=\{messageKind===/);
 });
