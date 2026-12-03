@@ -136,3 +136,12 @@ test('admin users announces save confirmations and errors accessibly',async()=>{
  assert.match(page,/className=\{styles\.notice\} role="status"/);
  assert.match(page,/className=\{styles\.error\} role="alert"/);
 });
+
+test('public app download page provides a retry action after the release lookup fails',async()=>{
+ const page=await source('app/app/page.tsx');
+ assert.match(page,/const \[attempt,setAttempt\]=useState\(0\)/);
+ assert.match(page,/\},\[enabled,attempt\]\)/);
+ assert.match(page,/role="alert" className=\{styles\.notice\}/);
+ assert.match(page,/onClick=\{\(\)=>setAttempt\(value=>value\+1\)\}/);
+ assert.match(page,/role="status" aria-live="polite"/);
+});
