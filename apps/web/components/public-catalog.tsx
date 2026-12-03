@@ -31,8 +31,8 @@ export function PublishedEvents(){
  const events=useMemo(()=>rows.filter(e=>e.status==="PUBLISHED").sort((a,b)=>a.startsAt.localeCompare(b.startsAt)),[rows]);
  const upcoming=events.filter(e=>new Date(e.endsAt).getTime()>=Date.now()),past=events.filter(e=>new Date(e.endsAt).getTime()<Date.now());
  return <section className="section"><div className="container">
-   <div className={styles.sectionHead}><div><span className="eyebrow">Published by the arena</span><h2>Events & Camps</h2><p>Live event information, schedules and registration links.</p></div><button type="button" onClick={()=>void refresh()}>Refresh</button></div>
-   {loading?<p role="status">Loading published events…</p>:error?<ErrorNotice error={error} refresh={refresh}/>:
+   <div className={styles.sectionHead}><div><span className="eyebrow">Published by the arena</span><h2>Events & Camps</h2><p>Live event information, schedules and registration links.</p></div><button type="button" disabled={loading} onClick={()=>void refresh()}>{loading?"Refreshing…":"Refresh"}</button></div>
+   {loading?<p role="status" aria-live="polite">Loading published events…</p>:error?<ErrorNotice error={error} refresh={refresh}/>:
    events.length===0?<Empty message="No events are published yet. Please check back for confirmed camps, workshops and competitions."/>:<>
      <div className={styles.eventGrid}>{upcoming.map(e=><article key={e.id} className={styles.eventCard}>
        {e.imageUrl?<img src={e.imageUrl} alt={e.title} loading="lazy" className={styles.eventImage}/>:<div className={styles.photoFallback} style={{backgroundImage:"url('/images/hero-sports.png')"}} aria-hidden="true"/>}
@@ -52,8 +52,8 @@ export function PublishedGallery(){
  const {rows,loading,error,refresh}=useLive<Gallery>("/api/v1/public/content/gallery");
  const gallery=rows.filter(r=>r.published&&!!r.mediaUrl);
  return <section className="section"><div className="container">
-  <div className={styles.sectionHead}><div><span className="eyebrow">Real moments</span><h2>Photo & Video Gallery</h2><p>Only published media appears here.</p></div><button onClick={()=>void refresh()}>Refresh</button></div>
-  {loading?<p>Loading gallery…</p>:error?<ErrorNotice error={error} refresh={refresh}/>:
+  <div className={styles.sectionHead}><div><span className="eyebrow">Real moments</span><h2>Photo & Video Gallery</h2><p>Only published media appears here.</p></div><button type="button" disabled={loading} onClick={()=>void refresh()}>{loading?"Refreshing…":"Refresh"}</button></div>
+  {loading?<p role="status" aria-live="polite">Loading gallery…</p>:error?<ErrorNotice error={error} refresh={refresh}/>:
    gallery.length===0?<Empty message="No gallery photos have been published yet."/>:
    <div className={styles.galleryGrid}>{gallery.map(item=><figure key={item.id}>
     {item.mediaType==="VIDEO"?<video controls preload="metadata" playsInline poster={item.thumbnailUrl||undefined}><source src={item.mediaUrl}/></video>:<img src={item.mediaUrl} loading="lazy" alt={item.altText||item.title}/>}
@@ -64,8 +64,8 @@ export function LiveSports(){
  const {rows:rowsSports,loading,error,refresh}=useLive<Sport>("/api/v1/public/sports");
  const {rows:rowsFacilities,loading:facilitiesLoading,error:facilitiesError,refresh:reloadFacilities}=useLive<Facility>("/api/v1/public/facilities");
  const sports=rowsSports.filter(s=>s.status==="ACTIVE").sort((a,b)=>a.displayOrder-b.displayOrder);
- return <section className="section"><div className="container"><div className={styles.sectionHead}><div><span className="eyebrow">Current activities</span><h2>Available Sports & Facilities</h2><p>Only active sports and facilities configured by the sports zone.</p></div></div>
- {(loading||facilitiesLoading)?<p>Loading active activities…</p>:error||facilitiesError?<ErrorNotice error={error||facilitiesError} refresh={async()=>{await Promise.all([refresh(),reloadFacilities()])}}/>:
+ return <section className="section"><div className="container"><div className={styles.sectionHead}><div><span className="eyebrow">Current activities</span><h2>Available Sports & Facilities</h2><p>Only active sports and facilities configured by the sports zone.</p></div><button type="button" disabled={loading||facilitiesLoading} onClick={()=>void Promise.all([refresh(),reloadFacilities()])}>{loading||facilitiesLoading?"Refreshing…":"Refresh"}</button></div>
+ {(loading||facilitiesLoading)?<p role="status" aria-live="polite">Loading active activities…</p>:error||facilitiesError?<ErrorNotice error={error||facilitiesError} refresh={async()=>{await Promise.all([refresh(),reloadFacilities()])}}/>:
  sports.length===0?<Empty message="Sports and facilities are being configured. Please contact our team for availability."/>:
  <div className={styles.sportsGrid}>{sports.map(s=>{const facilities=rowsFacilities.filter(f=>f.sportCode===s.code&&f.status==="ACTIVE");
  return <article className={styles.sportCard} key={s.id}><img src={sportPhoto(s.name)} alt="" loading="lazy"/><div><h3>{s.name}</h3><p>{s.description||"Explore available sports facilities and session options."}</p><div className={styles.sportFacilities}><b>{facilities.length} active facilities</b>{facilities.slice(0,4).map(f=><span key={f.id}><CheckCircle2 size={14}/>{f.name}</span>)}</div>
@@ -76,7 +76,7 @@ export function LiveMemberships(){
  const {rows,loading,error,refresh}=useLive<Plan>("/api/v1/public/membership-plans");
  const plans=rows.filter(p=>p.status==="ACTIVE");
  return <section className="section"><div className="container"><div className={styles.sectionHead}><div><span className="eyebrow">Available membership plans</span><h2>Choose a Membership</h2><p>Published pricing and duration from the arena membership catalogue.</p></div><button onClick={()=>void refresh()}>Refresh</button></div>
- {loading?<p>Loading membership plans…</p>:error?<ErrorNotice error={error} refresh={refresh}/>:
+ {loading?<p role="status" aria-live="polite">Loading membership plans…</p>:error?<ErrorNotice error={error} refresh={refresh}/>:
  plans.length===0?<Empty message="No membership plans are active yet. Please contact our team for current options."/>:
  <div className={styles.planGrid}>{plans.map(p=><article key={p.id} className={styles.planCard}><span className={styles.category}>Membership plan</span><h3>{p.name}</h3><p>{p.description||"Membership access according to the active plan terms."}</p>
  <strong>{new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(Number(p.price))}</strong><small>{p.durationDays} day{p.durationDays===1?"":"s"} · {p.sportCodes?.length||0} sports</small>
