@@ -33,9 +33,10 @@ test('checkout verifies browser order id and payment fields, and handles failed 
 
 test('generated payment receipt uses the current shared Jnapanam contact numbers',async()=>{
  const page=await source('app/dashboard/page.tsx');
- assert.match(page,/import \{CONTACT_PHONES\} from "@\/lib\/contact"/);
- assert.match(page,/CONTACT_PHONES\.map\(p=>p\.display\)/);
- assert.doesNotMatch(page,/82960 22107/);
+ assert.match(page,/getArenaBrandSnapshot/);
+ assert.match(page,/const branding=getArenaBrandSnapshot\(\)/);
+ assert.match(page,/branding\.phone/);
+ assert.match(page,/branding\.name\.toUpperCase/);
 });
 
 test('booking history displays independent booking and payment status',async()=>{
