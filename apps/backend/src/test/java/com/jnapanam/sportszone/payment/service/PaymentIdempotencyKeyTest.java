@@ -71,4 +71,27 @@ class PaymentIdempotencyKeyTest {
         verify(orders,never()).save(any());
         verifyNoInteractions(gateway);
     }
+
+    @Test void missingBlankAndOversizedIdempotencyKeysAreRejectedBeforeRepositoryAccess(){
+        assertThrows(com.jnapanam.sportszone.common.exception.BadRequestException.class,
+            ()->service.create(userId,null,new CreatePaymentRequest(PaymentPurpose.MEMBERSHIP,reference,null,0L)));
+        assertThrows(com.jnapanam.sportszone.common.exception.BadRequestException.class,
+            ()->service.create(userId,"   ",new CreatePaymentRequest(PaymentPurpose.MEMBERSHIP,reference,null,0L)));
+        assertThrows(com.jnapanam.sportszone.common.exception.BadRequestException.class,
+            ()->service.create(userId,"K".repeat(101),new CreatePaymentRequest(PaymentPurpose.MEMBERSHIP,reference,null,0L)));
+        verifyNoInteractions(orders,gateway);
+    }
+
+    @Test void alreadyPaidPurchaseCannotStartAnotherPaymentAttempt(){
+        when(orders.findByUserIdAndIdempotencyKey(userId,"new-key")).thenReturn(Optional.empty());
+        when(orders.existsByPurposeAndReferenceIdAndStatus(
+            PaymentPurpose.MEMBERSHIP,reference,PaymentStatus.PAID)).thenReturn(true);
+
+        assertThrows(ConflictException.class,()->service.create(userId,"new-key",
+            new CreatePaymentRequest(PaymentPurpose.MEMBERSHIP,reference,null,0L)));
+
+        verify(orders).existsByPurposeAndReferenceIdAndStatus(
+            PaymentPurpose.MEMBERSHIP,reference,PaymentStatus.PAID);
+        verifyNoInteractions(gateway);
+    }
 }
