@@ -118,3 +118,18 @@ test('mobile registration requires phone details but continues email-only OTP',a
  assert.doesNotMatch(auth,/registration\/request'/);
  for(const locale of [en,kn])assert.match(locale,/validMobile:/);
 });
+
+
+test('mobile sign-in messages and shared network errors are localized for PlayNexa in English and Kannada',async()=>{
+  const en=await source('src/i18n/locales/en.ts');
+  const kn=await source('src/i18n/locales/kn.ts');
+  const login=await source('src/app/login.tsx');
+  for(const locale of [en,kn]){
+    for(const key of ['mfaRequired:','mfaCodeRequired:','invalidCredentials:'])assert.ok(locale.includes(key),key);
+    assert.ok(!locale.includes('ಜ್ಞಾಪನಂ ಸ್ಪೋರ್ಟ್ಸ್ ಝೋನ್'));
+    assert.ok(!locale.includes('ಜ್ಞಾಪನಂಗೆ ಸಂಪರ್ಕ'));
+  }
+  assert.match(login,/t\('auth\.mfaCodeRequired'\)/);
+  assert.match(login,/t\('auth\.mfaRequired'\)/);
+  assert.match(login,/t\('auth\.invalidCredentials'\)/);
+});
