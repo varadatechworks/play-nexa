@@ -29,8 +29,7 @@ export default function AndroidAppDownload(){
        <a className={styles.download} href={API_BASE_URL+"/api/v1/public/app-download/android"}>Download APK <span aria-hidden="true">↓</span></a>
        {release.releaseNotes&&<section className={styles.notes}><strong>What's new</strong><p>{release.releaseNotes}</p></section>}
        <p className={styles.hint}>Android may ask permission to install an APK from your browser. Install it over your existing app; uninstalling is usually unnecessary if the APK uses the same signing certificate.</p>
-      </>:release?<p role="status" className={styles.notice}>The Android APK is not published yet. Please check again later.</p>:
-       {error?<div role="alert" className={styles.notice}>{error} <button type="button" onClick={()=>setAttempt(value=>value+1)}>Retry</button></div>:<p role="status" aria-live="polite" className={styles.notice}>Checking the latest version…</p>}
+      </>:release?<p role="status" className={styles.notice}>The Android APK is not published yet. Please check again later.</p>:error?<div role="alert" className={styles.notice}>{error} <button type="button" onClick={()=>setAttempt(value=>value+1)}>Retry</button></div>:<p role="status" aria-live="polite" className={styles.notice}>Checking the latest version…</p>}
     <Link href="/" className={styles.back}>Return to {arena.name}</Link>
   </section>
  </main>;
