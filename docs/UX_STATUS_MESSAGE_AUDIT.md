@@ -94,23 +94,23 @@ Public static routes do not need artificial spinners. Data-backed routes must ne
 
 ## Regression and CI evidence
 
-Latest successful page-quality run (PR #42):
+Latest successful page-quality run (PR #43):
 
 | Suite | Tests | Passed | Failed |
 |---|---:|---:|---:|
-| Web Node contract tests | 101 | 101 | 0 |
-| Mobile contract tests | 33 | 33 | 0 |
+| Web Node contract tests | 102 | 102 | 0 |
+| Mobile contract tests | 34 | 34 | 0 |
 | Platform contract tests | 47 | 47 | 0 |
 
-The latest full backend coverage report (PR #30 CI run) measured 433 classes:
+The latest full backend coverage report (PR #44 CI run) measured 433 classes:
 
 | Backend metric | Covered | Total | Coverage |
 |---|---:|---:|---:|
-| Instructions | 28,267 | 50,760 | 55.69% |
-| Branches | 1,841 | 4,295 | 42.86% |
-| Lines | 3,233 | 5,282 | 61.21% |
+| Instructions | 28,314 | 50,760 | 55.78% |
+| Branches | 1,847 | 4,295 | 43.00% |
+| Lines | 3,245 | 5,282 | 61.44% |
 
-The JaCoCo HTML/XML artifact is retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47150735717).
+The JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47156997424).
 
 **Coverage limitation:** web/mobile contract test counts are not web/mobile line-coverage percentages. Those packages currently do not publish a trustworthy application-source line/branch coverage report. Do not report the backend percentages as whole-product coverage.
 
