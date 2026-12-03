@@ -112,7 +112,7 @@ The latest full backend coverage report (PR #68 CI run) measured 433 classes aft
 | Branches | 2,154 | 4,295 | 50.15% |
 | Lines | 3,628 | 5,282 | 68.69% |
 
-The PR #68 backend run executed 439 tests with zero failures/errors. Its JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/471866?); PR #67 separately passed 440 tests with 68.52% backend line coverage, including the ShopCounter refund lifecycle tests.
+The PR #68 backend run executed 439 tests with zero failures/errors. Its JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47188223127); PR #67 separately passed 440 tests with 68.52% backend line coverage, including the ShopCounter refund lifecycle tests.
 
 **Coverage limitation:** web/mobile contract test counts are not web/mobile line-coverage percentages. Those packages currently do not publish a trustworthy application-source line/branch coverage report. Do not report the backend percentages as whole-product coverage.
 
