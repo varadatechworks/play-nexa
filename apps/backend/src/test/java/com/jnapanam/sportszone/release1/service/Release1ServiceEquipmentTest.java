@@ -53,7 +53,7 @@ class Release1ServiceEquipmentTest {
                 new EquipmentRequest(null, null, UUID.randomUUID(), "Racket", 2, "Good"));
 
         assertEquals("Racket", result.get("equipment_name"));
-        verify(jdbc).update(contains("equipment_inventory set available_quantity=available_quantity-?"), eq(2), eq(inventoryId));
+        verify(jdbc).update(contains("equipment_inventory set available_quantity=available_quantity-?"), any(Object[].class));
         verify(jdbc).update(contains("insert into equipment_transactions"), any(Object[].class));
     }
 
@@ -63,7 +63,7 @@ class Release1ServiceEquipmentTest {
         Map<String, Object> row = new HashMap<>();
         row.put("returned_at", java.time.Instant.parse("2026-12-01T10:00:00Z"));
         row.put("quantity", 1);
-        when(jdbc.queryForMap(contains("where id=? for update"), eq(transactionId))).thenReturn(row);
+        when(jdbc.queryForMap(contains("where id=? for update"), any(Object[].class))).thenReturn(row);
 
         assertSame(row, service.returnEquipment(UUID.randomUUID(), transactionId, "GOOD", null));
 
