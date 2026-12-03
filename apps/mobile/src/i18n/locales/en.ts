@@ -1,4 +1,13 @@
 const en = {
+  mobilePasswordReset:{
+    title:'Reset password',description:'Use the mobile number registered with your arena account.',
+    mobile:'Mobile number',mobilePlaceholder:'10-digit mobile number',otp:'SMS verification code',
+    otpPlaceholder:'Enter the six-digit code',newPassword:'New password',passwordPlaceholder:'At least 8 characters',
+    invalidMobile:'Enter a valid mobile number with at least 10 digits.',invalidOtp:'Enter the six-digit SMS code.',
+    shortPassword:'Use a password with at least 8 characters.',requestSuccess:'OTP sent to your registered mobile number.',
+    resetSuccess:'Password reset successfully. You can now sign in.',failed:'Unable to continue. Please try again.',
+    send:'Send SMS OTP',verifyReset:'Verify OTP & reset password',goToLogin:'Go to sign in',backToLogin:'Back to sign in'
+  },
   mobileBilling:{
     title:'Billing & invoices',loginDescription:'Sign in to manage billing and view invoices.',
     details:'Billing details',future:'For future invoices. Existing issued documents stay unchanged.',

@@ -46,3 +46,18 @@ test('shop pickup order remains unpaid and counter actions acknowledge only pers
  for(const key of ['orderSubmitted:','orderRefreshWarning:','saleRecorded:','orderStatusRecorded:'])
    assert.ok(en.includes(key)&&kn.includes(key),'Translated status '+key);
 });
+
+test('mobile password reset validates input and separates pending, success and error feedback',async()=>{
+ const screen=await source('src/app/forgot-password.tsx');
+ const en=await source('src/i18n/locales/en.ts');
+ const kn=await source('src/i18n/locales/kn.ts');
+ assert.match(screen,/const \[busy,setBusy\]=useState\(false\)/);
+ assert.match(screen,/accessibilityState=\{\{disabled:busy\}\}/);
+ assert.match(screen,/ActivityIndicator/);
+ assert.match(screen,/setCompleted\(true\)/);
+ assert.match(screen,/accessibilityRole="alert"/);
+ assert.match(screen,/invalidMobile/);
+ assert.match(screen,/invalidOtp/);
+ assert.match(screen,/shortPassword/);
+ for(const locale of [en,kn])for(const key of ['requestSuccess:','resetSuccess:','invalidMobile:','invalidOtp:','failed:'])assert.ok(locale.includes(key),key);
+});
