@@ -136,6 +136,55 @@ class TournamentServiceTenantMembershipTest {
                 "Your organizer application has been approved. You can now create and manage tournaments.");
     }
 
+
+    @Test
+    void pendingStatusCannotBeUsedAsAnOrganizerReviewDecision() {
+        assertThrows(com.jnapanam.sportszone.common.exception.BadRequestException.class,
+                () -> service.review(UUID.randomUUID(),
+                        new OrganizerReviewRequest(OrganizerStatus.PENDING, "Not a decision")));
+        verifyNoInteractions(applications, jdbc, notifications);
+    }
+
+    @Test
+    void rejectingOrganizerApplicationRevokesOnlyTenantOrganizerMembership() {
+        TenantContextHolder.set(new TenantContext(tenantId, "arena-one", "Arena One", "CUSTOMER_HOSTED"));
+        UUID applicationId = UUID.randomUUID();
+        OrganizerApplication application = mock(OrganizerApplication.class);
+        when(applications.findById(applicationId)).thenReturn(Optional.of(application));
+        when(application.getStatus()).thenReturn(OrganizerStatus.PENDING);
+        when(application.getUser()).thenReturn(organizer);
+
+        service.review(applicationId, new OrganizerReviewRequest(OrganizerStatus.REJECTED, "Insufficient details"));
+
+        verify(jdbc).update(contains("membership_status='REVOKED'"), eq(tenantId), eq(organizerId));
+        verify(roles, never()).findByName(RoleName.ORGANIZER);
+        verify(notifications).lifecycle(organizerId, "ORGANIZER_REJECTED", "Organizer application reviewed",
+                "Your organizer application was not approved. Insufficient details");
+    }
+
+    @Test
+    void repeatedReviewOfAnAlreadyReviewedApplicationIsRejected() {
+        UUID applicationId = UUID.randomUUID();
+        OrganizerApplication application = mock(OrganizerApplication.class);
+        when(applications.findById(applicationId)).thenReturn(Optional.of(application));
+        when(application.getStatus()).thenReturn(OrganizerStatus.APPROVED);
+
+        assertThrows(ConflictException.class, () -> service.review(applicationId,
+                new OrganizerReviewRequest(OrganizerStatus.REJECTED, "Second review")));
+        verifyNoInteractions(jdbc, notifications);
+    }
+
+    @Test
+    void missingOrganizerApplicationReturnsNotFound() {
+        UUID applicationId = UUID.randomUUID();
+        when(applications.findById(applicationId)).thenReturn(Optional.empty());
+
+        assertThrows(com.jnapanam.sportszone.common.exception.NotFoundException.class,
+                () -> service.review(applicationId,
+                        new OrganizerReviewRequest(OrganizerStatus.APPROVED, "Verified")));
+        verifyNoInteractions(jdbc, notifications);
+    }
+
     private TournamentRequest request() {
         return new TournamentRequest("CUP-2026", "PlayNexa Cup", null, "BADMINTON", organizerId,
                 TournamentFormat.LEAGUE, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 5),
