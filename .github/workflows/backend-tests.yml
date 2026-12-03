@@ -23,6 +23,36 @@ jobs:
           cache-dependency-path: apps/backend/pom.xml
       - name: Run backend unit and PostgreSQL integration tests with coverage
         run: mvn -B -f apps/backend/pom.xml verify
+      - name: Add coverage metrics to run summary
+        if: always()
+        run: |
+          report=apps/backend/target/site/jacoco/jacoco.csv
+          if [ ! -f "$report" ]; then
+            echo "## Backend coverage" >> "$GITHUB_STEP_SUMMARY"
+            echo "JaCoCo CSV report was not generated (the test/verify lifecycle may have failed)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          awk -F, '
+            NR > 1 {
+              instruction_missed += $4; instruction_covered += $5
+              branch_missed += $6; branch_covered += $7
+              line_missed += $8; line_covered += $9
+              class_count++
+            }
+            function percentage(covered, missed) {
+              return (covered + missed) ? sprintf("%.2f%%", covered * 100 / (covered + missed)) : "n/a"
+            }
+            END {
+              print "## Backend JaCoCo coverage"
+              print ""
+              print "| Metric | Covered | Total | Coverage |"
+              print "|---|---:|---:|---:|"
+              printf "| Instructions | %d | %d | %s |\n", instruction_covered, instruction_covered + instruction_missed, percentage(instruction_covered, instruction_missed)
+              printf "| Branches | %d | %d | %s |\n", branch_covered, branch_covered + branch_missed, percentage(branch_covered, branch_missed)
+              printf "| Lines | %d | %d | %s |\n", line_covered, line_covered + line_missed, percentage(line_covered, line_missed)
+              printf "\nClasses measured: %d\n", class_count
+            }
+          ' "$report" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload JaCoCo coverage report
         if: always()
         uses: actions/upload-artifact@v4
