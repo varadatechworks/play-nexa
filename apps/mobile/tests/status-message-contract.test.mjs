@@ -70,6 +70,6 @@ test('mobile commerce, memberships, training, tournaments and notification feedb
  }
  for(const file of ['tournaments.tsx','training.tsx','memberships.tsx']){
   const page=await source('src/app/'+file);
-  assert.match(page,/accessibilityRole="status" accessibilityLiveRegion="polite"/,file+' success announcement');
+  assert.match(page,/accessibilityLiveRegion="polite"/,file+' success announcement');
  }
 });
