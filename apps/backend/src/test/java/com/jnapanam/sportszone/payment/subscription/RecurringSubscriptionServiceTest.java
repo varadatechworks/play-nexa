@@ -216,4 +216,69 @@ class RecurringSubscriptionServiceTest {
 
         verify(db,never()).update(anyString(),any(Object[].class));
     }
+
+    @Test void recurringMembershipPriceMustMatchTheActivePlanBeforeProviderPlanCreation() {
+        UUID planId=UUID.randomUUID();
+        when(gateway.configured()).thenReturn(true);
+        when(db.queryForList(contains("from membership_plans where id=?"),eq(planId)))
+            .thenReturn(List.of(Map.of("code","MONTHLY","name","Monthly","duration_days",30,
+                "status","ACTIVE","price",new BigDecimal("100.00"))));
+        var service=new RecurringSubscriptionService(db,gateway,true);
+        var request=new RecurringSubscriptionService.OfferingRequest(
+            "MEMBERSHIP",planId,"Monthly recurring",9999,"monthly",1,12);
+
+        assertThrows(BadRequestException.class,()->service.configure(request));
+
+        verify(gateway,never()).plan(anyString(),anyLong(),anyString(),anyInt());
+        verify(db,never()).update(contains("insert into recurring_offerings"),any(Object[].class));
+    }
+
+    @Test void recurringMembershipDurationMustMatchItsBillingInterval() {
+        UUID planId=UUID.randomUUID();
+        when(gateway.configured()).thenReturn(true);
+        when(db.queryForList(contains("from membership_plans where id=?"),eq(planId)))
+            .thenReturn(List.of(Map.of("code","ANNUAL","name","Annual","duration_days",365,
+                "status","ACTIVE","price",new BigDecimal("100.00"))));
+        var service=new RecurringSubscriptionService(db,gateway,true);
+        var request=new RecurringSubscriptionService.OfferingRequest(
+            "MEMBERSHIP",planId,"Annual recurring",10000,"monthly",1,12);
+
+        assertThrows(ConflictException.class,()->service.configure(request));
+
+        verify(gateway,never()).plan(anyString(),anyLong(),anyString(),anyInt());
+    }
+
+    @Test void recurringTrainingInstallmentsMustReconcileToTheBatchFee() {
+        UUID batchId=UUID.randomUUID();
+        when(gateway.configured()).thenReturn(true);
+        when(db.queryForList(contains("from training_batches where id=?"),eq(batchId)))
+            .thenReturn(List.of(Map.of("name","Junior batch","fee",new BigDecimal("100.00"),
+                "status","ACTIVE","start_date",java.sql.Date.valueOf("2026-12-01"),
+                "end_date",java.sql.Date.valueOf("2027-12-01"))));
+        var service=new RecurringSubscriptionService(db,gateway,true);
+        var request=new RecurringSubscriptionService.OfferingRequest(
+            "TRAINING",batchId,"Training installments",3000,"monthly",1,3);
+
+        assertThrows(BadRequestException.class,()->service.configure(request));
+
+        verify(gateway,never()).plan(anyString(),anyLong(),anyString(),anyInt());
+    }
+
+    @Test void duplicateRecurringOfferingIsRejectedBeforeCreatingAnotherProviderPlan() {
+        UUID planId=UUID.randomUUID();
+        when(gateway.configured()).thenReturn(true);
+        when(db.queryForList(contains("from membership_plans where id=?"),eq(planId)))
+            .thenReturn(List.of(Map.of("code","MONTHLY","name","Monthly","duration_days",30,
+                "status","ACTIVE","price",new BigDecimal("100.00"))));
+        when(db.queryForObject(contains("select count(*) from recurring_offerings"),eq(Integer.class),
+            eq("MEMBERSHIP"),eq(planId))).thenReturn(1);
+        var service=new RecurringSubscriptionService(db,gateway,true);
+        var request=new RecurringSubscriptionService.OfferingRequest(
+            "MEMBERSHIP",planId,"Monthly recurring",10000,"monthly",1,12);
+
+        assertThrows(ConflictException.class,()->service.configure(request));
+
+        verify(gateway,never()).plan(anyString(),anyLong(),anyString(),anyInt());
+        verify(db,never()).update(contains("insert into recurring_offerings"),any(Object[].class));
+    }
 }
