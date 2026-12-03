@@ -61,3 +61,16 @@ test('mobile password reset validates input and separates pending, success and e
  assert.match(screen,/shortPassword/);
  for(const locale of [en,kn])for(const key of ['requestSuccess:','resetSuccess:','invalidMobile:','invalidOtp:','failed:'])assert.ok(locale.includes(key),key);
 });
+
+test('mobile login, bookings, profile, growth and operations announce errors and confirmations',async()=>{
+ const login=await source('src/app/login.tsx');
+ const bookings=await source('src/app/bookings.tsx');
+ const profile=await source('src/app/profile.tsx');
+ const growth=await source('src/app/growth.tsx');
+ const operations=await source('src/app/operations.tsx');
+ const checkin=await source('src/app/checkin.tsx');
+ for(const [name,page] of [['login',login],['bookings',bookings],['profile',profile],['growth',growth],['operations',operations]])assert.match(page,/accessibilityRole="alert" accessibilityLiveRegion="assertive"/,name+' error');
+ assert.match(bookings,/accessibilityLiveRegion="polite" style=\{styles\.message\}/);
+ assert.match(operations,/accessibilityLiveRegion="polite" style=\{styles\.notice\}/);
+ assert.match(checkin,/accessibilityLiveRegion=\{messageKind===/);
+});
