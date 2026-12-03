@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -36,15 +36,26 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const [sports, setSports] = useState<Sport[]>([]);
   const [loadingSports, setLoadingSports] = useState(true);
+  const [sportsError, setSportsError] = useState(false);
   const isOperations = !!user?.roles.some((role) => ['OPERATIONS', 'ADMIN', 'SUPER_ADMIN'].includes(role));
   const isShopKeeper = !!user?.roles.some((role) => ['SHOP_KEEPER', 'ADMIN', 'SUPER_ADMIN'].includes(role));
 
-  useEffect(() => {
-    api<Sport[]>('/api/v1/public/sports')
-      .then(setSports)
-      .catch(() => setSports([]))
-      .finally(() => setLoadingSports(false));
+  const loadSports = useCallback(async () => {
+    setLoadingSports(true);
+    setSportsError(false);
+    try {
+      setSports(await api<Sport[]>('/api/v1/public/sports'));
+    } catch {
+      setSports([]);
+      setSportsError(true);
+    } finally {
+      setLoadingSports(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadSports();
+  }, [loadSports]);
 
   return (
     <View style={styles.screen}>
@@ -111,6 +122,13 @@ export default function HomeScreen() {
                 </Pressable>
               ))}
             </ScrollView>
+          ) : sportsError ? (
+            <View>
+              <Text style={styles.mutedText}>{t('home.sportsLoadError')}</Text>
+              <Pressable onPress={() => void loadSports()} accessibilityRole="button">
+                <Text style={styles.linkText}>{t('home.retry')}</Text>
+              </Pressable>
+            </View>
           ) : (
             <Text style={styles.mutedText}>{t('home.sportsUnavailable')}</Text>
           )}
