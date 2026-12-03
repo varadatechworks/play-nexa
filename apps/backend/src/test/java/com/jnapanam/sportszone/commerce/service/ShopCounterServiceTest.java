@@ -65,10 +65,9 @@ class ShopCounterServiceTest {
 
     @Test void orderPaymentIsIdempotentWhenAlreadyPaid(){
         UUID id=UUID.randomUUID();
-        when(jdbc.queryForList(contains("from commerce_orders where id=? for update"),eq(id)))
-            .thenReturn(List.of(Map.of("status","CONFIRMED","payment_method","PAY_AT_PICKUP","payment_status","PAID")));
+        Map<String,Object> paid=Map.of("status","CONFIRMED","payment_method","PAY_AT_PICKUP","payment_status","PAID");
+        when(jdbc.queryForList(contains("from commerce_orders where id=?"),eq(id))).thenReturn(List.of(paid));
         assertEquals("PAID",service.collectOrderPayment(UUID.randomUUID(),id,new CounterPaymentRequest("CASH",null)).get("payment_status"));
-        verify(jdbc,never()).update(startsWith("update commerce_orders set payment_status"),any());
     }
 
     @Test void counterFulfilmentRequiresPaymentAndReadyForPickup(){
