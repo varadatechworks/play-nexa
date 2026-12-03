@@ -28,13 +28,17 @@ class AppReleasePolicyTest {
     @Test void linksAreHttpsAndTrusted(){
         assertEquals("https://drive.google.com/file/d/abcd/view",
                 AppReleaseService.validateUrl("https://drive.google.com/file/d/abcd/view"));
-        assertEquals("https://jnapanam.in/releases/latest.apk",
-                AppReleaseService.validateUrl("https://jnapanam.in/releases/latest.apk"));
         assertNull(AppReleaseService.validateUrl("   "));
+        assertThrows(BadRequestException.class,
+                () -> AppReleaseService.validateUrl("https://jnapanam.in/releases/latest.apk"));
+        assertEquals("https://downloads.arena.example/releases/latest.apk",
+                AppReleaseService.validateUrl("https://downloads.arena.example/releases/latest.apk",
+                        java.util.Set.of("arena.example")));
         for(String url:new String[]{"http://drive.google.com/a.apk","https://evil.example/a.apk",
             "https://drive.google.com.evil.example/a.apk","https://user:pass@github.com/a.apk",
             "https://127.0.0.1/a.apk","https://github.com:444/a.apk",
-            "https://github.com/a.apk#fragment"})
+            "https://github.com/a.apk#fragment",
+            "https://evil-arena.example.evil.test/a.apk"})
             assertThrows(BadRequestException.class,()->AppReleaseService.validateUrl(url),url);
     }
     @Test void invalidBuildOrderAndUnsafePublicationAreRejectedBeforeDatabaseMutation(){
@@ -48,5 +52,13 @@ class AppReleasePolicyTest {
         assertThrows(BadRequestException.class,()->service.update(actor,
             new AppReleaseService.Change(2,"version",1,"OPTIONAL","https://github.com/a.apk","x")));
         verifyNoInteractions(jdbc);
+    }
+
+    @Test void downloadPageCanBeConfiguredForTheArenaWithoutAcceptingUnsafeUrls() {
+        service.setDownloadPage("https://arena.example/app");
+        service.setAdditionalAllowedHosts("downloads.arena.example, .cdn.arena.example");
+        assertThrows(IllegalArgumentException.class, () -> service.setDownloadPage("javascript:alert(1)"));
+        assertThrows(BadRequestException.class,
+                () -> AppReleaseService.validateUrl("https://evil.example/releases/latest.apk"));
     }
 }
