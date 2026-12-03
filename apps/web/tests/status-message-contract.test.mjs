@@ -90,3 +90,13 @@ test('contact form disables duplicate submissions and announces sending, success
  assert.match(page,/statusKind==="error"\?"alert":"status"/);
  assert.match(page,/Sending your enquiry/);
 });
+
+test('public catalogue pages announce loading, expose retry and prevent duplicate refresh requests',async()=>{
+ const catalog=await source('components/public-catalog.tsx');
+ for(const label of ['Loading published events…','Loading gallery…','Loading active activities…','Loading membership plans…'])assert.ok(catalog.includes(label),label);
+ assert.match(catalog,/role="status" aria-live="polite"/);
+ assert.match(catalog,/disabled=\{loading\}/);
+ assert.match(catalog,/disabled=\{loading\|\|facilitiesLoading\}/);
+ assert.match(catalog,/function ErrorNotice\(\{error,refresh\}/);
+ assert.match(catalog,/role="alert"/);
+});
