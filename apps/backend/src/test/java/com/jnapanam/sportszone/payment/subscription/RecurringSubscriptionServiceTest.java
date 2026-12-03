@@ -1,0 +1,97 @@
+package com.jnapanam.sportszone.payment.subscription;
+
+import com.jnapanam.sportszone.common.exception.BadRequestException;
+import com.jnapanam.sportszone.common.exception.ConflictException;
+import com.jnapanam.sportszone.common.exception.NotFoundException;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class RecurringSubscriptionServiceTest {
+    private final JdbcTemplate db=mock(JdbcTemplate.class);
+    private final RazorpaySubscriptionsClient gateway=mock(RazorpaySubscriptionsClient.class);
+
+    @Test void configurationReportsFeatureAndProviderState(){
+        when(gateway.configured()).thenReturn(true);
+        var service=new RecurringSubscriptionService(db,gateway,true);
+        assertEquals(Map.of("enabled",true,"providerConfigured",true),service.configuration());
+        verify(gateway).configured();
+    }
+
+    @Test void toPaiseAcceptsWholeAndTwoDecimalRupeeAmounts(){
+        assertEquals(1200L,RecurringSubscriptionService.toPaise(new BigDecimal("12")));
+        assertEquals(1234L,RecurringSubscriptionService.toPaise(new BigDecimal("12.34")));
+    }
+
+    @Test void toPaiseRejectsFractionalPaise(){
+        assertThrows(BadRequestException.class,
+            ()->RecurringSubscriptionService.toPaise(new BigDecimal("12.345")));
+    }
+
+    @Test void installmentTotalAcceptsExactAndOnePaiseRoundingDifference(){
+        assertDoesNotThrow(()->RecurringSubscriptionService.requireInstallmentTotal(5000,2,new BigDecimal("100.00")));
+        assertDoesNotThrow(()->RecurringSubscriptionService.requireInstallmentTotal(3333,3,new BigDecimal("100.00")));
+    }
+
+    @Test void installmentTotalRejectsInvalidFeeCyclesAndAmountMismatch(){
+        assertThrows(BadRequestException.class,()->RecurringSubscriptionService.requireInstallmentTotal(99,2,new BigDecimal("100.00")));
+        assertThrows(BadRequestException.class,()->RecurringSubscriptionService.requireInstallmentTotal(5000,1,new BigDecimal("100.00")));
+        assertThrows(BadRequestException.class,()->RecurringSubscriptionService.requireInstallmentTotal(3000,3,new BigDecimal("100.00")));
+        assertThrows(BadRequestException.class,()->RecurringSubscriptionService.requireInstallmentTotal(Long.MAX_VALUE,2,new BigDecimal("100.00")));
+    }
+
+    @Test void offeringsOnlyReturnsEnabledRowsForCustomers(){
+        when(db.queryForList(contains("where enabled=true order by title"))).thenReturn(List.of());
+        var service=new RecurringSubscriptionService(db,gateway,false);
+        assertTrue(service.offerings(false).isEmpty());
+        verify(db).queryForList(contains("where enabled=true order by title"));
+    }
+
+    @Test void invalidOfferingIsRejectedBeforeDatabaseOrProviderCalls(){
+        var service=new RecurringSubscriptionService(db,gateway,true);
+        assertThrows(BadRequestException.class,()->service.configure(null));
+        assertThrows(BadRequestException.class,()->service.configure(
+            new RecurringSubscriptionService.OfferingRequest("UNKNOWN",UUID.randomUUID(),"Plan",5000,"monthly",1,12)));
+        verifyNoInteractions(db,gateway);
+    }
+
+    @Test void disabledRecurringBillingCannotStart(){
+        var service=new RecurringSubscriptionService(db,gateway,false);
+        assertThrows(ConflictException.class,()->service.start(UUID.randomUUID(),
+            new RecurringSubscriptionService.StartRequest(UUID.randomUUID(),UUID.randomUUID(),true),"https://arena.example"));
+        verifyNoInteractions(db,gateway);
+    }
+
+    @Test void recurringBillingRequiresConfiguredGatewayAndExplicitConsent(){
+        UUID owner=UUID.randomUUID();
+        var request=new RecurringSubscriptionService.StartRequest(UUID.randomUUID(),UUID.randomUUID(),true);
+        var unconfigured=new RecurringSubscriptionService(db,gateway,true);
+        when(gateway.configured()).thenReturn(false);
+        assertThrows(ConflictException.class,()->unconfigured.start(owner,request,"https://arena.example"));
+        when(gateway.configured()).thenReturn(true);
+        assertThrows(BadRequestException.class,()->unconfigured.start(owner,
+            new RecurringSubscriptionService.StartRequest(request.offeringId(),request.referenceId(),false),"https://arena.example"));
+        verifyNoInteractions(db);
+    }
+
+    @Test void missingOfferingCannotBeEnabled(){
+        UUID id=UUID.randomUUID();
+        when(db.update("update recurring_offerings set enabled=? where id=?",true,id)).thenReturn(0);
+        var service=new RecurringSubscriptionService(db,gateway,true);
+        assertThrows(NotFoundException.class,()->service.setEnabled(id,true));
+    }
+
+    @Test void existingOfferingCanBeEnabledOrDisabled(){
+        UUID id=UUID.randomUUID();
+        when(db.update("update recurring_offerings set enabled=? where id=?",true,id)).thenReturn(1);
+        when(db.update("update recurring_offerings set enabled=? where id=?",false,id)).thenReturn(1);
+        var service=new RecurringSubscriptionService(db,gateway,true);
+        assertDoesNotThrow(()->service.setEnabled(id,true));
+        assertDoesNotThrow(()->service.setEnabled(id,false));
+    }
+}
