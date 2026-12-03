@@ -34,7 +34,7 @@ class AdvancedLifecycleServiceTest {
         UUID actor=UUID.randomUUID(), membership=UUID.randomUUID();
         when(jdbc.queryForMap(anyString(),any(Object[].class))).thenReturn(Map.of("action","EXTEND"));
         service.membership(actor,membership,"extend","Service recovery");
-        verify(jdbc).update(contains("end_date=end_date+30"),membership);
+        verify(jdbc).update(contains("end_date=end_date+30"),eq(membership));
         verify(jdbc).update(contains("membership_lifecycle_events"),any(Object[].class));
     }
 
