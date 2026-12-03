@@ -43,7 +43,7 @@ export default function AppManagement(){
  return <main className={styles.page}>
   <header className={styles.heading}><span>ADMIN · SYSTEM</span><h1>App Management</h1>
    <p>Manage the Android APK link and version requirements for this arena. Use its own domain and signed APK.</p></header>
-  {loading?<p role="status">Loading current Android release settings…</p>:policy&&<div className={styles.layout}>
+  {loading?<p role="status">Loading current Android release settings…</p>:!policy?<div role="alert" className={styles.error}><p>{error||"Android release settings are unavailable."}</p><button type="button" className={styles.primary} onClick={()=>void load()}>Retry loading settings</button></div>:<div className={styles.layout} aria-busy={busy}>
    <form onSubmit={event=>void save(event)} className={styles.card}>
     <h2>Android APK release</h2>
     <div className={styles.fields}>
