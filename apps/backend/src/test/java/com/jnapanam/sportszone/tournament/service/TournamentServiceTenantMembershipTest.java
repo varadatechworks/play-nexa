@@ -146,6 +146,16 @@ class TournamentServiceTenantMembershipTest {
     }
 
     @Test
+    void nullTenantMembershipCountDoesNotGrantOrganizerAccess() {
+        TenantContextHolder.set(new TenantContext(tenantId, "arena-one", "Arena One", "CUSTOMER_HOSTED"));
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(null);
+
+        assertThrows(ConflictException.class, () -> service.createByOrganizer(organizerId, request()));
+
+        verify(tournaments, never()).save(any(Tournament.class));
+    }
+
+    @Test
     void rejectingOrganizerApplicationRevokesOnlyTenantOrganizerMembership() {
         TenantContextHolder.set(new TenantContext(tenantId, "arena-one", "Arena One", "CUSTOMER_HOSTED"));
         UUID applicationId = UUID.randomUUID();
