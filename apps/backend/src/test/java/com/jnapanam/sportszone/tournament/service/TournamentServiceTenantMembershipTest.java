@@ -136,6 +136,34 @@ class TournamentServiceTenantMembershipTest {
                 "Your organizer application has been approved. You can now create and manage tournaments.");
     }
 
+
+    @Test
+    void nullTenantMembershipCountDoesNotGrantOrganizerAccess() {
+        TenantContextHolder.set(new TenantContext(tenantId, "arena-one", "Arena One", "CUSTOMER_HOSTED"));
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(null);
+
+        assertThrows(ConflictException.class, () -> service.createByOrganizer(organizerId, request()));
+
+        verify(tournaments, never()).save(any(Tournament.class));
+    }
+
+    @Test
+    void rejectingOrganizerApplicationRevokesOnlyTenantOrganizerMembershipAndNotifiesApplicant() {
+        TenantContextHolder.set(new TenantContext(tenantId, "arena-one", "Arena One", "CUSTOMER_HOSTED"));
+        UUID applicationId = UUID.randomUUID();
+        OrganizerApplication application = mock(OrganizerApplication.class);
+        when(applications.findById(applicationId)).thenReturn(Optional.of(application));
+        when(application.getStatus()).thenReturn(OrganizerStatus.PENDING);
+        when(application.getUser()).thenReturn(organizer);
+
+        service.review(applicationId, new OrganizerReviewRequest(OrganizerStatus.REJECTED, "  Missing documents  "));
+
+        verify(jdbc).update(contains("membership_status='REVOKED'"), any(Object[].class));
+        verify(notifications).lifecycle(organizerId, "ORGANIZER_REJECTED", "Organizer application reviewed",
+                "Your organizer application was not approved. Missing documents");
+        verify(roles, never()).findByName(RoleName.ORGANIZER);
+    }
+
     private TournamentRequest request() {
         return new TournamentRequest("CUP-2026", "PlayNexa Cup", null, "BADMINTON", organizerId,
                 TournamentFormat.LEAGUE, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 5),
