@@ -101,39 +101,42 @@ Latest successful page-quality run (PR #43):
 |---|---:|---:|---:|
 | Web Node contract tests | 102 | 102 | 0 |
 | Mobile contract tests | 34 | 34 | 0 |
-| Backend unit + PostgreSQL integration tests | 357 | 357 | 0 |
+| Backend unit + PostgreSQL integration tests | 381 | 381 | 0 |
 | Platform contract tests | 47 | 47 | 0 |
 
-The latest full backend coverage report (PR #47 CI run) measured 433 classes after coverage-driven tests for VenueBillingService, ShopCounterService, RecurringSubscriptionService and VenuePricingService:
+The latest full backend coverage report (PR #53 CI run) measured 433 classes after coverage-driven tests for VenueBillingService, ShopCounterService, RecurringSubscriptionService, VenuePricingService, CommerceAdminService and BookingService:
 
 | Backend metric | Covered | Total | Coverage |
 |---|---:|---:|---:|
-| Instructions | 29,518 | 50,760 | 58.15% |
-| Branches | 1,993 | 4,295 | 46.40% |
-| Lines | 3,381 | 5,282 | 64.01% |
+| Instructions | 30,323 | 50,760 | 59.74% |
+| Branches | 2,011 | 4,295 | 46.82% |
+| Lines | 3,439 | 5,282 | 65.11% |
 
-The JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47159923823).
+The JaCoCo HTML/XML artifact and ranked top-20 missed-instruction class list are retained on the [backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47162422831).
 
 **Coverage limitation:** web/mobile contract test counts are not web/mobile line-coverage percentages. Those packages currently do not publish a trustworthy application-source line/branch coverage report. Do not report the backend percentages as whole-product coverage.
 
 
 ### Next backend test targets from the latest JaCoCo class report
 
-The first coverage-driven batch moved VenuePricingService out of the top missed-instruction group. The remaining largest targets are:
+Coverage-driven tests have moved VenuePricingService and CommerceAdminService out of the top missed-instruction group. ShopCounterService improved from 1,112 to 794 missed instructions after the latest sale/payment lifecycle tests.
 
 | Class | Missed instructions | Missed branches / total |
 |---|---:|---:|
-| ShopCounterService | 1,112 | 71 / 112 |
 | VenueBillingService | 1,029 | 82 / 148 |
 | RecurringSubscriptionService | 878 | 93 / 126 |
-| CommerceAdminService | 742 | 26 / 55 |
+| ShopCounterService | 794 | 59 / 112 |
 | BookingService | 674 | 117 / 170 |
 | TournamentService | 668 | 92 / 140 |
 | Release1Service | 591 | 22 / 22 |
 | AdvancedLifecycleService | 582 | 6 / 6 |
 | RazorpayGateway | 536 | 103 / 170 |
+| DailyBookingDigestJob | 529 | 54 / 54 |
+| CommerceService | 511 | 47 / 86 |
+| PaymentService | 441 | 106 / 306 |
+| Release1OperationsService | 434 | 14 / 14 |
 
-The next batch should prioritize CommerceAdminService, BookingService and TournamentService, followed by the Release-1 lifecycle and payment gateway paths. Preserve authorization, payment and stock invariants in tests; do not use coverage-only mocks that bypass the behavior.
+Next, prioritize remaining VenueBillingService and RecurringSubscriptionService paths, followed by TournamentService, Release1Service/AdvancedLifecycleService and RazorpayGateway. Preserve authorization, payment, inventory and tenant-scope invariants; do not add coverage-only assertions that bypass behavior.
 
 ## Remaining release gates
 
