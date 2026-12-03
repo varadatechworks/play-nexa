@@ -78,4 +78,137 @@ class VenueBillingServiceTest {
         when(refunds.findById(id)).thenReturn(Optional.of(refund));
         assertThrows(ConflictException.class,()->service.issueCreditNote(id));
     }
+
+    @Test void profileReturnsEmptyWhenMerchantHasNotConfiguredBillingDetails(){
+        when(jdbc.queryForList(contains("from venue_billing_profile where id=1"))).thenReturn(List.of());
+        assertTrue(service.profile().isEmpty());
+    }
+
+    @Test void merchantProfileRejectsMalformedGstinAndMissingStateBeforeWriting(){
+        var badGstin=new VenueBillingService.BillingProfile("Arena","not-a-gstin","Address","29","9983","Owner");
+        assertThrows(com.jnapanam.sportszone.common.exception.BadRequestException.class,
+            ()->service.updateProfile(badGstin));
+        var missingState=new VenueBillingService.BillingProfile("Arena",null,"Address",null,"9983","Owner");
+        assertThrows(com.jnapanam.sportszone.common.exception.BadRequestException.class,
+            ()->service.updateProfile(missingState));
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test void customerInvoiceRequestRequiresActivePurposePolicy(){
+        UUID paymentId=UUID.randomUUID(),userId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        var owner=mock(com.jnapanam.sportszone.identity.model.User.class);
+        when(owner.getId()).thenReturn(userId);when(order.getUser()).thenReturn(owner);
+        when(order.getStatus()).thenReturn(PaymentStatus.PAID);
+        when(order.getPurpose()).thenReturn(PaymentPurpose.BOOKING);
+        when(orders.findById(paymentId)).thenReturn(Optional.of(order));
+        when(jdbc.queryForList(contains("from venue_billing_purpose_policies"),eq("BOOKING"))).thenReturn(List.of());
+        assertThrows(ConflictException.class,()->service.requestOwnInvoice(userId,paymentId));
+        verify(jdbc,never()).queryForList(contains("from customer_billing_profiles"),any(Object[].class));
+    }
+
+    @Test void customerInvoiceRequestRequiresSavedBillingAddress(){
+        UUID paymentId=UUID.randomUUID(),userId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        var owner=mock(com.jnapanam.sportszone.identity.model.User.class);
+        when(owner.getId()).thenReturn(userId);when(order.getUser()).thenReturn(owner);
+        when(order.getStatus()).thenReturn(PaymentStatus.PAID);
+        when(order.getPurpose()).thenReturn(PaymentPurpose.BOOKING);
+        when(orders.findById(paymentId)).thenReturn(Optional.of(order));
+        when(jdbc.queryForList(contains("from venue_billing_purpose_policies"),eq("BOOKING")))
+            .thenReturn(List.of(Map.of("place_of_supply_state_code","29")));
+        when(jdbc.queryForList(contains("from customer_billing_profiles where user_id=?"),any(Object[].class)))
+            .thenReturn(List.of());
+        assertThrows(ConflictException.class,()->service.requestOwnInvoice(userId,paymentId));
+    }
+
+    @Test void invoiceIssueIsIdempotentWhenAnInvoiceAlreadyExists(){
+        UUID paymentId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        when(order.getStatus()).thenReturn(PaymentStatus.PAID);
+        when(orders.findById(paymentId)).thenReturn(Optional.of(order));
+        Map<String,Object> existing=Map.of("documentNumber","JNZ26-00000001","state","ISSUED","totalPaise",100L);
+        when(jdbc.queryForList(contains("from venue_billing_documents where payment_order_id=? and kind='INVOICE'"),eq(paymentId)))
+            .thenReturn(List.of(existing));
+        assertEquals(existing,service.issueInvoice(paymentId,
+            new VenueBillingService.InvoiceDetails(null,"29","Bengaluru","CGST_SGST","29")));
+        verifyNoInteractions(bookings);
+    }
+
+    @Test void invoiceIssueRejectsTaxSnapshotThatDoesNotReconcileToCapturedConsideration(){
+        UUID paymentId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        when(order.getStatus()).thenReturn(PaymentStatus.PAID);
+        when(order.getBillingGrossPaise()).thenReturn(100L);
+        when(order.getBillingTaxablePaise()).thenReturn(90L);
+        when(order.getBillingTaxPaise()).thenReturn(10L);
+        when(order.getBillingRatePercent()).thenReturn(new java.math.BigDecimal("11.111"));
+        when(order.getBillingLoyaltyTenderPaise()).thenReturn(0L);
+        when(order.getAmountPaise()).thenReturn(95L);
+        when(orders.findById(paymentId)).thenReturn(Optional.of(order));
+        when(jdbc.queryForList(contains("from venue_billing_documents where payment_order_id=? and kind='INVOICE'"),eq(paymentId)))
+            .thenReturn(List.of());
+        assertThrows(ConflictException.class,()->service.issueInvoice(paymentId,
+            new VenueBillingService.InvoiceDetails(null,"29","Bengaluru","CGST_SGST","29")));
+        verify(jdbc,never()).queryForList(contains("from venue_billing_profile"),any(Object[].class));
+    }
+
+    @Test void invoiceIssueRequiresCompleteMerchantLegalProfile(){
+        UUID paymentId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        when(order.getStatus()).thenReturn(PaymentStatus.PAID);
+        when(order.getBillingGrossPaise()).thenReturn(100L);
+        when(order.getBillingTaxablePaise()).thenReturn(90L);
+        when(order.getBillingTaxPaise()).thenReturn(10L);
+        when(order.getBillingRatePercent()).thenReturn(new java.math.BigDecimal("11.111"));
+        when(order.getBillingLoyaltyTenderPaise()).thenReturn(10L);
+        when(order.getAmountPaise()).thenReturn(90L);
+        when(order.getPurpose()).thenReturn(PaymentPurpose.MEMBERSHIP);
+        when(orders.findById(paymentId)).thenReturn(Optional.of(order));
+        when(jdbc.queryForList(contains("from venue_billing_documents where payment_order_id=? and kind='INVOICE'"),eq(paymentId)))
+            .thenReturn(List.of());
+        when(jdbc.queryForList(contains("from venue_billing_profile where id=1"))).thenReturn(List.of());
+        assertThrows(ConflictException.class,()->service.issueInvoice(paymentId,
+            new VenueBillingService.InvoiceDetails(null,"29","Bengaluru","CGST_SGST","29")));
+    }
+
+    @Test void invoiceIssueRejectsInterstateSupplyWithIntraStateTaxComponents(){
+        UUID paymentId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        when(order.getStatus()).thenReturn(PaymentStatus.PAID);
+        when(order.getBillingGrossPaise()).thenReturn(100L);
+        when(order.getBillingTaxablePaise()).thenReturn(90L);
+        when(order.getBillingTaxPaise()).thenReturn(10L);
+        when(order.getBillingRatePercent()).thenReturn(new java.math.BigDecimal("11.111"));
+        when(order.getBillingLoyaltyTenderPaise()).thenReturn(10L);
+        when(order.getAmountPaise()).thenReturn(90L);
+        when(order.getPurpose()).thenReturn(PaymentPurpose.MEMBERSHIP);
+        when(order.getUser()).thenReturn(mock(com.jnapanam.sportszone.identity.model.User.class));
+        when(orders.findById(paymentId)).thenReturn(Optional.of(order));
+        when(jdbc.queryForList(contains("from venue_billing_documents where payment_order_id=? and kind='INVOICE'"),eq(paymentId)))
+            .thenReturn(List.of());
+        when(jdbc.queryForList(contains("from venue_billing_profile where id=1"))).thenReturn(List.of(Map.of(
+            "legalName","Arena Pvt Ltd","gstin","29ABCDE1234F1Z5","registeredAddress","Bengaluru",
+            "stateCode","29","serviceAccountingCode","9983","signatory","Director")));
+        assertThrows(com.jnapanam.sportszone.common.exception.BadRequestException.class,()->service.issueInvoice(paymentId,
+            new VenueBillingService.InvoiceDetails(null,"29","Bengaluru","IGST","29")));
+    }
+
+    @Test void creditNoteRequiresAnIssuedInvoiceAndRejectsRefundBeyondInvoiceBalance(){
+        UUID refundId=UUID.randomUUID(),paymentId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        when(order.getId()).thenReturn(paymentId);
+        PaymentRefund refund=mock(PaymentRefund.class);
+        when(refund.getStatus()).thenReturn(RefundStatus.PROCESSED);
+        when(refund.getPaymentOrder()).thenReturn(order);
+        when(refund.getAmountPaise()).thenReturn(150L);
+        when(refunds.findById(refundId)).thenReturn(Optional.of(refund));
+        when(jdbc.queryForList(contains("kind='INVOICE' and state='ISSUED'"),eq(paymentId))).thenReturn(List.of());
+        assertThrows(ConflictException.class,()->service.issueCreditNote(refundId));
+        when(jdbc.queryForList(contains("kind='INVOICE' and state='ISSUED'"),eq(paymentId))).thenReturn(List.of(
+            Map.of("total_paise",100L,"tax_paise",10L,"document_number","JNZ26-00000001","original_data","{}")));
+        when(jdbc.queryForList(contains("where refund_id=? and kind='CREDIT_NOTE'"),eq(refundId))).thenReturn(List.of());
+        when(jdbc.queryForObject(contains("sum(total_paise)"),eq(Long.class),eq(paymentId))).thenReturn(0L);
+        assertThrows(ConflictException.class,()->service.issueCreditNote(refundId));
+    }
 }
