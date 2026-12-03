@@ -9,9 +9,10 @@ type Release={available:boolean;latestVersionCode:number;latestVersionName:strin
 export default function AndroidAppDownload(){
  const arena=useArenaBrand();
  const enabled=process.env.NEXT_PUBLIC_ARENA_ANDROID_ENABLED==="true";
- const [release,setRelease]=useState<Release|null>(null);\n const [attempt,setAttempt]=useState(0);
+ const [release,setRelease]=useState<Release|null>(null);
+ const [attempt,setAttempt]=useState(0);
  const [error,setError]=useState("");
- useEffect(()=>{if(!enabled)return;const controller=new AbortController();
+ useEffect(()=>{if(!enabled)return;const controller=new AbortController();setError("");setRelease(null);
   fetch(API_BASE_URL+"/api/v1/public/app-release/android",{cache:"no-store",signal:controller.signal})
    .then(async response=>{if(!response.ok)throw new Error("Unavailable");return response.json() as Promise<Release>})
    .then(setRelease).catch(e=>{if(!controller.signal.aborted)setError("Unable to check the latest APK. Please try again.");});
