@@ -18,7 +18,7 @@ export default function GrowthScreen(){
  {!user?<EmptyState icon="account-circle-outline" title="Sign in to track growth" description="Track your coach assessments and training goals."/>:loading?<ActivityIndicator color={BrandColors.accent}/>:<>
  <Text style={styles.tag}>Play • Train • Compete • Grow</Text>
  <Text style={styles.h}>My sports journey</Text>
- {!!error&&<Text style={styles.error}>{error}</Text>}
+ {!!error&&<Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text>}
  <Pressable onPress={()=>void load()} style={styles.refresh}><Text style={styles.refreshText}>Refresh progress</Text></Pressable>
  <View style={styles.card}><Text style={styles.h}>Skill assessments ({data?.assessments?.length||0})</Text>
  {(data?.assessments||[]).length===0?<Text>No coach assessments yet.</Text>:(data?.assessments||[]).map(a=><View key={a.id} style={styles.item}>
