@@ -318,8 +318,8 @@ export default function BookingsScreen() {
         horizontal={false}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
       >
-        {!!error && <Text style={styles.error}>{error}</Text>}
-        {!!message && <Text style={styles.message}>{message}</Text>}
+        {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text>}
+        {!!message && <Text accessibilityLiveRegion="polite" style={styles.message}>{message}</Text>}
 
         <Text style={styles.sectionTitle}>{t('bookings.bookFacility')}</Text>
         <Pressable accessibilityRole="button" onPress={()=>router.push('/profile')} disabled={proof?.status==='APPROVED'}
