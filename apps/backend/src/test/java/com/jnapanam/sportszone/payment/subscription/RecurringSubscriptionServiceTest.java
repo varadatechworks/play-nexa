@@ -148,4 +148,72 @@ class RecurringSubscriptionServiceTest {
 
         verify(db).queryForList(contains("where a.owner_id=?"),eq(owner));
     }
+
+    @Test void recurringAuthorizationRejectsProviderSubscriptionMismatch() {
+        UUID agreementId=UUID.randomUUID();
+        String token="A".repeat(43);
+        when(db.queryForList(contains("authorization_token_hash"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("id",agreementId,"provider_subscription_id","sub_expected")));
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertThrows(BadRequestException.class,
+            ()->service.verifiedAuthorization(token,"pay_12345","sub_attacker","signature"));
+
+        verify(gateway,never()).sign(anyString());
+        verify(db,never()).update(anyString(),any(Object[].class));
+    }
+
+    @Test void recurringAuthorizationVerifiesSignatureBeforeMarkingAgreementAuthenticated() {
+        UUID agreementId=UUID.randomUUID();
+        String token="B".repeat(43);
+        String paymentId="pay_12345";
+        String providerId="sub_expected";
+        String signature="server-verified-signature";
+        when(db.queryForList(contains("authorization_token_hash"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("id",agreementId,"provider_subscription_id",providerId)));
+        when(gateway.sign(paymentId+"|"+providerId)).thenReturn(signature);
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        service.verifiedAuthorization(token,paymentId,providerId,signature);
+
+        verify(gateway).sign(paymentId+"|"+providerId);
+        verify(db).update(contains("status='AUTHENTICATED'"),eq(agreementId));
+    }
+
+    @Test void recurringAuthorizationRejectsInvalidSignatureWithoutChangingAgreement() {
+        UUID agreementId=UUID.randomUUID();
+        String token="C".repeat(43);
+        String paymentId="pay_12345";
+        String providerId="sub_expected";
+        when(db.queryForList(contains("authorization_token_hash"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("id",agreementId,"provider_subscription_id",providerId)));
+        when(gateway.sign(paymentId+"|"+providerId)).thenReturn("correct-signature");
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertThrows(BadRequestException.class,
+            ()->service.verifiedAuthorization(token,paymentId,providerId,"incorrect-signature"));
+
+        verify(db,never()).update(anyString(),any(Object[].class));
+    }
+
+    @Test void administratorChargeHistoryUsesUnrestrictedAdminQuery() {
+        when(db.queryForList(contains("order by c.charged_at desc limit 500"))).thenReturn(List.of());
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertTrue(service.charges(null,true).isEmpty());
+
+        verify(db).queryForList(contains("order by c.charged_at desc limit 500"));
+    }
+
+    @Test void providerCancellationFailureDoesNotMarkSubscriptionCancelledLocally() {
+        UUID owner=UUID.randomUUID(),id=UUID.randomUUID();
+        when(db.queryForList(contains("where id=? and owner_id=?"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("status","AUTHENTICATED","provider_subscription_id","sub_provider_error")));
+        doThrow(new IllegalStateException("provider unavailable")).when(gateway).cancel("sub_provider_error");
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertThrows(IllegalStateException.class,()->service.cancel(owner,id,false));
+
+        verify(db,never()).update(anyString(),any(Object[].class));
+    }
 }
