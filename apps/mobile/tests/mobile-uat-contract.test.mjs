@@ -133,3 +133,19 @@ test('mobile sign-in messages and shared network errors are localized for PlayNe
   assert.match(login,/t\('auth\.mfaRequired'\)/);
   assert.match(login,/t\('auth\.invalidCredentials'\)/);
 });
+
+
+test('mobile home distinguishes an empty sports catalogue from a failed request and offers retry',async()=>{
+  const home=await source('src/app/index.tsx');
+  const en=await source('src/i18n/locales/en.ts');
+  const kn=await source('src/i18n/locales/kn.ts');
+  assert.match(home,/sportsError/);
+  assert.match(home,/setSportsError\(true\)/);
+  assert.match(home,/onPress=\{\(\) => void loadSports\(\)\}/);
+  assert.match(home,/home\.sportsLoadError/);
+  assert.match(home,/home\.sportsUnavailable/);
+  for(const locale of [en,kn]){
+    assert.ok(locale.includes('sportsLoadError:'),'localized load error');
+    assert.ok(locale.includes('retry:'),'localized retry action');
+  }
+});
