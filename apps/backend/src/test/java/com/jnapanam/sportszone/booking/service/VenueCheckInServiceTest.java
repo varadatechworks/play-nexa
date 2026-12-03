@@ -1,5 +1,6 @@
 package com.jnapanam.sportszone.booking.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -145,6 +146,23 @@ class VenueCheckInServiceTest {
 
         assertThrows(ConflictException.class,
                 () -> service.checkIn(customerId, VenueCheckInService.VENUE_CODE, "PNX-TEST1234"));
+        verifyNoInteractions(users);
+    }
+
+    @Test
+    void checkInUsesTheInjectedClockForTheVenueDate() {
+        when(customer.getId()).thenReturn(customerId);
+        LocalDate bookingDate = LocalDate.now(VENUE_ZONE);
+        when(slot.getDate()).thenReturn(bookingDate);
+        when(slot.getStartTime()).thenReturn(LocalTime.of(10, 0));
+        when(slot.getEndTime()).thenReturn(LocalTime.of(11, 0));
+        service.setClock(Clock.fixed(
+                bookingDate.plusDays(1).atTime(10, 30).atZone(VENUE_ZONE).toInstant(), VENUE_ZONE));
+
+        ConflictException error = assertThrows(ConflictException.class,
+                () -> service.checkIn(customerId, VenueCheckInService.VENUE_CODE, "PNX-TEST1234"));
+
+        assertEquals("Only today's booking can be checked in", error.getMessage());
         verifyNoInteractions(users);
     }
 }
