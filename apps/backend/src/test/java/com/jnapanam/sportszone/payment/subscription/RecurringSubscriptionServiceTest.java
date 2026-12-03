@@ -177,7 +177,7 @@ class RecurringSubscriptionServiceTest {
         service.verifiedAuthorization(token,paymentId,providerId,signature);
 
         verify(gateway).sign(paymentId+"|"+providerId);
-        verify(db).update(contains("status='AUTHENTICATED'"),agreementId);
+        verify(db).update(contains("status='AUTHENTICATED'"),eq(agreementId));
     }
 
     @Test void recurringAuthorizationRejectsInvalidSignatureWithoutChangingAgreement() {
