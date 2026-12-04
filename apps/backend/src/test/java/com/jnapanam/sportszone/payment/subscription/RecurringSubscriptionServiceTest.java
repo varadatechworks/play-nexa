@@ -320,7 +320,7 @@ class RecurringSubscriptionServiceTest {
         verify(db,never()).queryForList(contains("join users u on u.id=a.owner_id order by"));
     }
 
-    @Test void startingRecurringMembershipStoresOnlyHashedAuthorizationTokenAndReturnsCheckoutLink() {
+    @Test void startingRecurringMembershipStoresOnlyHashedAuthorizationTokenAndReturnsCheckoutLink() throws Exception {
         UUID owner=UUID.randomUUID(),offeringId=UUID.randomUUID(),membershipId=UUID.randomUUID();
         when(gateway.configured()).thenReturn(true);
         when(gateway.subscription("plan_monthly",12,membershipId.toString())).thenReturn("sub_created");
