@@ -231,4 +231,35 @@ class RazorpayWebhookLifecycleTest {
         assertEquals("REVIEW_REQUIRED",eventsCaptor.getValue().getStatus());
         assertEquals("order_late_123",eventsCaptor.getValue().getProviderOrderId());
     }
+
+    @Test void invalidWebhookEnvelopeIsRejectedBeforeAnyEventIsPersisted() throws Exception {
+        assertThrows(BadRequestException.class,
+            ()->event(" ", "{\"event\":\"payment.failed\"}"));
+        assertThrows(BadRequestException.class,
+            ()->event("E".repeat(161), "{\"event\":\"payment.failed\"}"));
+        assertThrows(BadRequestException.class,
+            ()->event("evt-no-type", "{\"payload\":{}}"));
+        assertThrows(BadRequestException.class,
+            ()->event("evt-long-type", "{\"event\":\""+"x".repeat(81)+"\"}"));
+        verify(events,never()).save(any());
+    }
+
+    @Test void capturedEventWithoutPaymentIdIsRejected() throws Exception {
+        assertThrows(BadRequestException.class,
+            ()->event("evt-no-payment-id",
+                "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"order_id\":\"order_1\",\"amount\":10000,\"currency\":\"INR\"}}}}"));
+        verify(events,never()).save(any());
+        verifyNoInteractions(notifications);
+    }
+
+    @Test void capturedEventWithUnknownOrderIsAuditedAsUnmatched() throws Exception {
+        when(orders.findByProviderOrderId("order_unknown")).thenReturn(Optional.empty());
+        event("evt-unknown-order",
+            "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_unknown_1\",\"order_id\":\"order_unknown\",\"amount\":10000,\"currency\":\"INR\",\"status\":\"captured\"}}}}");
+        ArgumentCaptor<PaymentWebhookEvent> captured=ArgumentCaptor.forClass(PaymentWebhookEvent.class);
+        verify(events).save(captured.capture());
+        assertEquals("UNMATCHED",captured.getValue().getStatus());
+        assertEquals("pay_unknown_1",captured.getValue().getProviderPaymentId());
+        verifyNoInteractions(notifications);
+    }
 }
