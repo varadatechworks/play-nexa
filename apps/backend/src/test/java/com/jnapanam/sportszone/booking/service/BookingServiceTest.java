@@ -9,6 +9,8 @@ import com.jnapanam.sportszone.identity.model.User;
 import com.jnapanam.sportszone.identity.repository.UserRepository;
 import com.jnapanam.sportszone.notification.service.NotificationService;
 import java.time.Instant;
+import java.time.LocalTime;
+import com.jnapanam.sportszone.catalog.model.Facility;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -127,5 +129,54 @@ class BookingServiceTest {
         when(holds.findByStatusAndExpiresAtLessThanEqual(eq(HoldStatus.ACTIVE),any(Instant.class))).thenReturn(List.of());
         assertEquals(0,service.cleanupUnpaid());
         assertDoesNotThrow(service::cleanupExpired);
+    }
+
+    @Test void cleanupUnpaidExpiresPaymentAndReleasesConfirmedSlotCapacity() {
+        User customer=mock(User.class);
+        BookingSlot slot=new BookingSlot(mock(Facility.class),LocalDate.now().plusDays(2),
+            LocalTime.of(10,0),LocalTime.of(11,0),10);
+        slot.confirm(2);
+        Booking booking=new Booking(customer,slot,2,true,PaymentOption.PAY_NOW,true,Instant.now().minusSeconds(30));
+        when(bookings.findByStatusAndPaymentExpiresAtLessThanEqual(eq(BookingStatus.PENDING_PAYMENT),any(Instant.class)))
+            .thenReturn(List.of(booking));
+        when(slots.findLocked(slot.getId())).thenReturn(Optional.of(slot));
+
+        assertEquals(1,service.cleanupUnpaid());
+
+        assertEquals(BookingStatus.PAYMENT_EXPIRED,booking.getStatus());
+        assertEquals(0,slot.getBookedCount());
+        assertEquals(BookingPaymentStatus.UNPAID,booking.getPaymentStatus());
+    }
+
+    @Test void cleanupExpiredReleasesCapacityAndMarksActiveHoldExpired() {
+        User customer=mock(User.class);
+        BookingSlot slot=new BookingSlot(mock(Facility.class),LocalDate.now().plusDays(2),
+            LocalTime.of(10,0),LocalTime.of(11,0),10);
+        slot.hold(3);
+        BookingHold hold=new BookingHold(customer,slot,3,Instant.now().minusSeconds(30));
+        when(holds.findByStatusAndExpiresAtLessThanEqual(eq(HoldStatus.ACTIVE),any(Instant.class)))
+            .thenReturn(List.of(hold));
+        when(holds.findLocked(hold.getId())).thenReturn(Optional.of(hold));
+        when(slots.findLocked(slot.getId())).thenReturn(Optional.of(slot));
+
+        service.cleanupExpired();
+
+        assertEquals(HoldStatus.EXPIRED,hold.getStatus());
+        assertEquals(0,slot.getHeldCount());
+    }
+
+    @Test void cleanupExpiredDoesNotReleaseCapacityWhenHoldWasAlreadyChangedConcurrently() {
+        BookingHold candidate=mock(BookingHold.class),reloaded=mock(BookingHold.class);
+        UUID holdId=UUID.randomUUID();
+        when(candidate.getId()).thenReturn(holdId);
+        when(holds.findByStatusAndExpiresAtLessThanEqual(eq(HoldStatus.ACTIVE),any(Instant.class)))
+            .thenReturn(List.of(candidate));
+        when(holds.findLocked(holdId)).thenReturn(Optional.of(reloaded));
+        when(reloaded.getStatus()).thenReturn(HoldStatus.RELEASED);
+
+        service.cleanupExpired();
+
+        verifyNoInteractions(slots);
+        verify(reloaded,never()).change(HoldStatus.EXPIRED);
     }
 }
