@@ -353,4 +353,44 @@ class RecurringSubscriptionServiceTest {
             "the raw authorization token must never be persisted");
         verify(db).update(contains("update customer_memberships set payment_expires_at"),any(Object[].class));
     }
+
+    @Test void recurringStartRejectsAnExistingOneTimePaymentBeforeCreatingProviderSubscription() {
+        UUID owner=UUID.randomUUID(),offeringId=UUID.randomUUID(),membershipId=UUID.randomUUID();
+        when(gateway.configured()).thenReturn(true);
+        when(db.queryForList(contains("select * from recurring_offerings where id=? and enabled=true"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("kind","MEMBERSHIP","reference_id",membershipId,
+                "razorpay_plan_id","plan_monthly","total_cycles",12)));
+        when(db.queryForList(contains("select m.id from customer_memberships"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("id",membershipId)));
+        when(db.queryForObject(contains("from payment_orders"),eq(Integer.class),eq("MEMBERSHIP"),eq(membershipId)))
+            .thenReturn(1);
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertThrows(ConflictException.class,()->service.start(owner,
+            new RecurringSubscriptionService.StartRequest(offeringId,membershipId,true),"https://arena.example"));
+
+        verify(gateway,never()).subscription(anyString(),anyInt(),anyString());
+        verify(db,never()).update(contains("insert into recurring_agreements"),any(Object[].class));
+    }
+
+    @Test void recurringStartRejectsAnExistingAgreementBeforeCreatingAnotherProviderSubscription() {
+        UUID owner=UUID.randomUUID(),offeringId=UUID.randomUUID(),membershipId=UUID.randomUUID();
+        when(gateway.configured()).thenReturn(true);
+        when(db.queryForList(contains("select * from recurring_offerings where id=? and enabled=true"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("kind","MEMBERSHIP","reference_id",membershipId,
+                "razorpay_plan_id","plan_monthly","total_cycles",12)));
+        when(db.queryForList(contains("select m.id from customer_memberships"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("id",membershipId)));
+        when(db.queryForObject(contains("from payment_orders"),eq(Integer.class),eq("MEMBERSHIP"),eq(membershipId)))
+            .thenReturn(0);
+        when(db.queryForList(contains("from recurring_agreements where kind=?"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("id",UUID.randomUUID())));
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertThrows(ConflictException.class,()->service.start(owner,
+            new RecurringSubscriptionService.StartRequest(offeringId,membershipId,true),"https://arena.example"));
+
+        verify(gateway,never()).subscription(anyString(),anyInt(),anyString());
+        verify(db,never()).update(contains("insert into recurring_agreements"),any(Object[].class));
+    }
 }
