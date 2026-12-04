@@ -174,7 +174,7 @@ public class CommerceService {
         if (fulfil.equals("DELIVERY") && !settings.deliveryEnabled()) {
             throw new IllegalArgumentException("Delivery is currently unavailable");
         }
-        if (r.paymentMethod().equalsIgnoreCase("PAY_AT_PICKUP") && !settings.payAtFacilityEnabled()) {
+        if (method.equals("PAY_AT_PICKUP") && !settings.payAtFacilityEnabled()) {
             throw new IllegalArgumentException("Pay at facility is currently unavailable");
         }
         long delivery = fulfil.equals("DELIVERY") ? settings.deliveryFeePaise() : 0;
