@@ -152,4 +152,57 @@ class AdminRefundDeductionTest {
     assertEquals(RefundStatus.REQUESTED,saved.getValue().getStatus());
     assertNull(saved.getValue().getProviderRefundId());
  }
+
+ @Test void refundsRequireCapturedStatusAndProviderPaymentReference() {
+    PaymentOrder pending=new PaymentOrder(mock(User.class),PaymentPurpose.MEMBERSHIP,
+      UUID.randomUUID(),15000L,"INR","RAZORPAY","pending-refund");
+    when(orders.findLockedById(pending.getId())).thenReturn(Optional.of(pending));
+    assertThrows(ConflictException.class,
+      ()->service.refund(pending.getId(),new RefundRequest(null,"Pending order refund")));
+
+    PaymentOrder missingReference=new PaymentOrder(mock(User.class),PaymentPurpose.MEMBERSHIP,
+      UUID.randomUUID(),15000L,"INR","RAZORPAY","missing-payment-reference");
+    missingReference.providerOrder("order_missing");
+    missingReference.paid(" ");
+    when(orders.findLockedById(missingReference.getId())).thenReturn(Optional.of(missingReference));
+    assertThrows(ConflictException.class,
+      ()->service.refund(missingReference.getId(),new RefundRequest(null,"Missing provider payment id")));
+    verify(gateway,never()).refund(anyString(),anyLong(),anyString(),anyString());
+ }
+
+ @Test void refundRejectsNegativeOrFullBalanceDeductionAndOversizedDescription() {
+    assertThrows(BadRequestException.class,
+      ()->service.refund(order.getId(),new RefundRequest(15000L,"Negative deduction",-1L,"Invalid charge")));
+    assertThrows(BadRequestException.class,
+      ()->service.refund(order.getId(),new RefundRequest(1L,"Full retained amount",15000L,"Entire amount retained")));
+    assertThrows(BadRequestException.class,
+      ()->service.refund(order.getId(),new RefundRequest(14900L,"Description too long",100L,"D".repeat(301))));
+    verify(gateway,never()).refund(anyString(),anyLong(),anyString(),anyString());
+ }
+
+ @Test void previouslyProcessedRefundAndDeductionReduceTheAvailableBalance() {
+    PaymentRefund prior=new PaymentRefund(order,5000L,"Earlier partial refund",1000L,"Earlier retained fee");
+    prior.submitted("rfnd_prior");
+    prior.processed("rfnd_prior");
+    when(refunds.findByPaymentOrderId(order.getId())).thenReturn(List.of(prior));
+
+    var result=service.refund(order.getId(),
+      new RefundRequest(8000L,"Remaining refund",1000L,"Final retained fee"));
+
+    assertEquals(8000L,result.amountPaise());
+    assertEquals(1000L,result.deductionPaise());
+    verify(gateway).refund(eq("pay_1234"),eq(8000L),anyString(),anyString());
+ }
+
+ @Test void processedRefundCannotBeRequestedAgainWhenCapturedBalanceIsFullySettled() {
+    PaymentRefund prior=new PaymentRefund(order,13000L,"Earlier partial refund",2000L,"Retained fee");
+    prior.submitted("rfnd_prior");
+    prior.processed("rfnd_prior");
+    when(refunds.findByPaymentOrderId(order.getId())).thenReturn(List.of(prior));
+
+    assertThrows(BadRequestException.class,
+      ()->service.refund(order.getId(),new RefundRequest(null,"Do not refund twice")));
+
+    verify(gateway,never()).refund(anyString(),anyLong(),anyString(),anyString());
+ }
 }
