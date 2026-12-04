@@ -102,32 +102,31 @@ Latest successful page-quality run (PR #90; all three suites completed independe
 | Mobile contract tests | 37 | 37 | 0 |
 | Platform contract tests | 47 | 47 | 0 |
 
-Latest integrated backend verification branch (PR #92, based on main after payment, subscription, billing, tenancy, Shop Counter and tournament-registration changes):
+Latest integrated backend verification branch (PR #98, based on main after the recent billing, tournament, tenancy and commerce changes):
 
 | Suite | Tests | Passed | Failed |
 |---|---:|---:|---:|
-| Backend unit + PostgreSQL integration tests | 499 | 499 | 0 |
+| Backend unit + PostgreSQL integration tests | 516 | 516 | 0 |
 
-The PR #92 JaCoCo report measured 433 backend classes:
+The PR #98 JaCoCo report measured 433 backend classes:
 
 | Backend metric | Covered | Total | Coverage |
 |---|---:|---:|---:|
-| Instructions | 33,769 | 50,768 | 66.52% |
-| Branches | 2,316 | 4,297 | 53.90% |
-| Lines | 3,767 | 5,284 | 71.29% |
+| Instructions | 34,018 | 50,767 | 67.01% |
+| Branches | 2,343 | 4,297 | 54.53% |
+| Lines | 3,794 | 5,284 | 71.80% |
 
-The [PR #92 backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47319435421) retains the JaCoCo HTML/XML artifact and ranked missed-instruction class list. These are backend-only coverage figures. Web/mobile contract test counts are not application-source coverage percentages; those packages still do not publish trustworthy line/branch coverage reports.
+The [PR #98 backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47322407336) retains the JaCoCo HTML/XML artifact and ranked missed-instruction class list. These are backend-only coverage figures. Web/mobile contract test counts are not application-source coverage percentages; those packages still do not publish trustworthy line/branch coverage reports.
 
 ### Next backend test targets from the latest JaCoCo class report
 
 | Class | Missed instructions | Missed branches |
 |---|---:|---:|
-| CommerceService | 511 | 47 |
 | TournamentService | 473 | 65 |
 | BookingService | 456 | 89 |
 | ShopCounterService | 442 | 37 |
 | Release1OperationsService | 434 | 14 |
-| TrainingService | 399 | 56 |
+| TrainingService | 398 | 55 |
 | RazorpayGateway | 395 | 59 |
 | PaymentService | 386 | 88 |
 | OperatorAssignmentService | 347 | 33 |
@@ -137,8 +136,9 @@ The [PR #92 backend verification run](https://github.com/varadatechworks/play-ne
 | VenueBillingService | 303 | 54 |
 | RegistrationEmailOtpService | 302 | 32 |
 | PlayerGrowthController | 300 | 14 |
+| CommerceAdminService | 298 | 14 |
 
-Recent PRs #81–#92 added valid interstate/intrastate invoice issuance, recurring start token hashing and duplicate-payment guards, team-registration validation, fixture lifecycle tests and a controlled bye-fixture result conflict. Continue with behavior-level coverage in CommerceService, TournamentService, BookingService, ShopCounterService, Release1OperationsService, TrainingService, RazorpayGateway and PaymentService. Prefer authorization, state-transition, idempotency and persistence-boundary tests over line-only assertions.
+Recent PRs #94–#98 added CommerceService cart, checkout, cancellation, loyalty-quote, settings-default and cart-removal tests, plus a normalized payment-method feature-gate fix. Continue with behavior-level coverage in TournamentService, BookingService, ShopCounterService, Release1OperationsService, TrainingService, RazorpayGateway and PaymentService. Prefer authorization, state-transition, idempotency and persistence-boundary tests over line-only assertions.
 
 ## Remaining release gates
 
