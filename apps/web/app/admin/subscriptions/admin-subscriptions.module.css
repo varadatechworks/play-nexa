@@ -3,3 +3,5 @@
 .page :is(input,select,textarea){box-sizing:border-box;max-width:100%}
 .page :is(button,input,select,textarea):focus-visible{outline:3px solid var(--admin-focus,var(--gold,#d99a32));outline-offset:2px}
 .page :is(.card,.form,.list,.editor,.tableWrap){border-radius:var(--admin-radius,12px)}
+
+.error button{margin-left:10px;padding:6px 11px;border:1px solid currentColor;border-radius:8px;background:#fff;color:inherit;font-weight:800;cursor:pointer}.error button:disabled{opacity:.55;cursor:wait}
