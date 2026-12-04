@@ -319,4 +319,38 @@ class RecurringSubscriptionServiceTest {
 
         verify(db,never()).queryForList(contains("join users u on u.id=a.owner_id order by"));
     }
+
+    @Test void startingRecurringMembershipStoresOnlyHashedAuthorizationTokenAndReturnsCheckoutLink() throws Exception {
+        UUID owner=UUID.randomUUID(),offeringId=UUID.randomUUID(),membershipId=UUID.randomUUID();
+        when(gateway.configured()).thenReturn(true);
+        when(gateway.subscription("plan_monthly",12,membershipId.toString())).thenReturn("sub_created");
+        when(db.queryForList(contains("select * from recurring_offerings where id=? and enabled=true"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("kind","MEMBERSHIP","reference_id",membershipId,
+                "razorpay_plan_id","plan_monthly","total_cycles",12)));
+        when(db.queryForList(contains("select m.id from customer_memberships"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("id",membershipId)));
+        when(db.queryForObject(contains("from payment_orders"),eq(Integer.class),eq("MEMBERSHIP"),eq(membershipId)))
+            .thenReturn(0);
+        when(db.queryForList(contains("from recurring_agreements where kind=?"),any(Object[].class)))
+            .thenReturn(List.of());
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        var result=service.start(owner,
+            new RecurringSubscriptionService.StartRequest(offeringId,membershipId,true),
+            "https://arena.example/");
+
+        assertEquals("CREATED",result.status());
+        assertTrue(result.checkoutUrl().startsWith("https://arena.example/api/v1/public/subscriptions/checkout/"));
+        String token=result.checkoutUrl().substring(result.checkoutUrl().lastIndexOf('/')+1);
+        assertEquals(43,token.length());
+        verify(gateway).subscription("plan_monthly",12,membershipId.toString());
+        org.mockito.ArgumentCaptor<Object[]> inserted=org.mockito.ArgumentCaptor.forClass(Object[].class);
+        verify(db).update(contains("insert into recurring_agreements"),inserted.capture());
+        String tokenHash=java.util.HexFormat.of().formatHex(
+            java.security.MessageDigest.getInstance("SHA-256").digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertTrue(java.util.Arrays.asList(inserted.getValue()).contains(tokenHash));
+        assertFalse(java.util.Arrays.asList(inserted.getValue()).contains(token),
+            "the raw authorization token must never be persisted");
+        verify(db).update(contains("update customer_memberships set payment_expires_at"),any(Object[].class));
+    }
 }
