@@ -23,11 +23,14 @@ import com.jnapanam.sportszone.notification.service.NotificationService;
 import com.jnapanam.sportszone.tenancy.TenantContext;
 import com.jnapanam.sportszone.tenancy.TenantContextHolder;
 import com.jnapanam.sportszone.tournament.dto.TournamentRequest;
+import com.jnapanam.sportszone.tournament.dto.TeamRegistrationRequest;
 import com.jnapanam.sportszone.tournament.dto.TournamentStatusRequest;
 import com.jnapanam.sportszone.tournament.dto.OrganizerReviewRequest;
 import com.jnapanam.sportszone.tournament.model.OrganizerApplication;
 import com.jnapanam.sportszone.tournament.model.OrganizerStatus;
 import com.jnapanam.sportszone.tournament.model.TeamStatus;
+import com.jnapanam.sportszone.tournament.model.TournamentTeam;
+import com.jnapanam.sportszone.tournament.model.TournamentTeamMember;
 import com.jnapanam.sportszone.tournament.model.Tournament;
 import com.jnapanam.sportszone.tournament.model.TournamentFormat;
 import com.jnapanam.sportszone.tournament.model.TournamentStatus;
@@ -35,6 +38,7 @@ import com.jnapanam.sportszone.tournament.repository.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -271,5 +275,95 @@ class TournamentServiceTenantMembershipTest {
 
         verify(fixtures, never()).save(any());
         verify(existing, never()).status(any(TournamentStatus.class));
+    }
+
+    private Tournament registrationTournament(UUID id,TournamentStatus status,int teamSize,int maxTeams,BigDecimal fee) {
+        Tournament tournament=new Tournament("REG-"+id.toString().substring(0,8),"Registration Cup",null,sport,organizer,
+            TournamentFormat.LEAGUE,LocalDate.now().minusDays(1),LocalDate.now().plusDays(1),
+            LocalDate.now().plusDays(2),LocalDate.now().plusDays(3),teamSize,maxTeams,fee);
+        tournament.status(status);
+        return tournament;
+    }
+
+    private TeamRegistrationRequest registrationRequest() {
+        return new TeamRegistrationRequest("Falcons",List.of(
+            new TeamRegistrationRequest.MemberRequest("Player One","one@example.test","9999999991"),
+            new TeamRegistrationRequest.MemberRequest("Player Two","two@example.test","9999999992")));
+    }
+
+    private void stubRegistration(Tournament tournament,UUID tournamentId,UUID captainId) {
+        when(tournaments.findById(tournamentId)).thenReturn(Optional.of(tournament));
+        List<TeamStatus> active=List.of(TeamStatus.REGISTERED,TeamStatus.PENDING_PAYMENT);
+        when(teams.countByTournamentIdAndStatusIn(tournamentId,active)).thenReturn(0L);
+        when(teams.existsByTournamentIdAndNameIgnoreCaseAndStatusIn(tournamentId,"Falcons",active)).thenReturn(false);
+        when(teams.existsByTournamentIdAndCaptainIdAndStatusIn(tournamentId,captainId,active)).thenReturn(false);
+        User captain=mock(User.class);
+        when(captain.getId()).thenReturn(captainId);
+        when(captain.getFullName()).thenReturn("Captain");
+        when(users.findById(captainId)).thenReturn(Optional.of(captain));
+        when(teams.save(any(TournamentTeam.class))).thenAnswer(invocation->invocation.getArgument(0));
+        when(members.save(any(TournamentTeamMember.class))).thenAnswer(invocation->invocation.getArgument(0));
+        when(members.findByTeamIdOrderByCreatedAtAsc(any(UUID.class))).thenReturn(List.of());
+    }
+
+    @Test void teamRegistrationRequiresOpenStatusAndCurrentRegistrationWindow() {
+        UUID tournamentId=UUID.randomUUID(),captainId=UUID.randomUUID();
+        Tournament published=registrationTournament(tournamentId,TournamentStatus.PUBLISHED,2,8,BigDecimal.ZERO);
+        stubRegistration(published,tournamentId,captainId);
+        assertThrows(ConflictException.class,()->service.register(captainId,tournamentId,registrationRequest()));
+
+        Tournament notYetOpen=new Tournament("FUTURE-"+tournamentId.toString().substring(0,6),"Future Cup",null,sport,organizer,
+            TournamentFormat.LEAGUE,LocalDate.now().plusDays(1),LocalDate.now().plusDays(2),
+            LocalDate.now().plusDays(3),LocalDate.now().plusDays(4),2,8,BigDecimal.ZERO);
+        notYetOpen.status(TournamentStatus.REGISTRATION_OPEN);
+        when(tournaments.findById(tournamentId)).thenReturn(Optional.of(notYetOpen));
+        assertThrows(ConflictException.class,()->service.register(captainId,tournamentId,registrationRequest()));
+        verify(teams,never()).save(any(TournamentTeam.class));
+    }
+
+    @Test void teamRegistrationRequiresExactRosterSizeAndAvailableCapacity() {
+        UUID tournamentId=UUID.randomUUID(),captainId=UUID.randomUUID();
+        Tournament wrongRoster=registrationTournament(tournamentId,TournamentStatus.REGISTRATION_OPEN,3,8,BigDecimal.ZERO);
+        stubRegistration(wrongRoster,tournamentId,captainId);
+        assertThrows(BadRequestException.class,()->service.register(captainId,tournamentId,registrationRequest()));
+
+        Tournament full=registrationTournament(tournamentId,TournamentStatus.REGISTRATION_OPEN,2,1,BigDecimal.ZERO);
+        when(tournaments.findById(tournamentId)).thenReturn(Optional.of(full));
+        when(teams.countByTournamentIdAndStatusIn(tournamentId,List.of(TeamStatus.REGISTERED,TeamStatus.PENDING_PAYMENT)))
+            .thenReturn(1L);
+        assertThrows(ConflictException.class,()->service.register(captainId,tournamentId,registrationRequest()));
+        verify(teams,never()).save(any(TournamentTeam.class));
+    }
+
+    @Test void teamNameAndCaptainCannotBeRegisteredTwice() {
+        UUID tournamentId=UUID.randomUUID(),captainId=UUID.randomUUID();
+        Tournament tournament=registrationTournament(tournamentId,TournamentStatus.REGISTRATION_OPEN,2,8,BigDecimal.ZERO);
+        stubRegistration(tournament,tournamentId,captainId);
+        List<TeamStatus> active=List.of(TeamStatus.REGISTERED,TeamStatus.PENDING_PAYMENT);
+        when(teams.existsByTournamentIdAndNameIgnoreCaseAndStatusIn(tournamentId,"Falcons",active)).thenReturn(true);
+        assertThrows(ConflictException.class,()->service.register(captainId,tournamentId,registrationRequest()));
+
+        when(teams.existsByTournamentIdAndNameIgnoreCaseAndStatusIn(tournamentId,"Falcons",active)).thenReturn(false);
+        when(teams.existsByTournamentIdAndCaptainIdAndStatusIn(tournamentId,captainId,active)).thenReturn(true);
+        assertThrows(ConflictException.class,()->service.register(captainId,tournamentId,registrationRequest()));
+        verify(teams,never()).save(any(TournamentTeam.class));
+    }
+
+    @Test void freeAndPaidTournamentRegistrationsCreateCorrectPaymentStatesAndMembers() {
+        UUID tournamentId=UUID.randomUUID(),captainId=UUID.randomUUID();
+        Tournament free=registrationTournament(tournamentId,TournamentStatus.REGISTRATION_OPEN,2,8,BigDecimal.ZERO);
+        stubRegistration(free,tournamentId,captainId);
+        var freeTeam=service.register(captainId,tournamentId,registrationRequest());
+        assertThat(freeTeam.status()).isEqualTo(TeamStatus.REGISTERED);
+        assertThat(freeTeam.paymentExpiresAt()).isNull();
+        verify(members,times(2)).save(any(TournamentTeamMember.class));
+
+        UUID paidTournamentId=UUID.randomUUID();
+        Tournament paid=registrationTournament(paidTournamentId,TournamentStatus.REGISTRATION_OPEN,2,8,new BigDecimal("250.00"));
+        stubRegistration(paid,paidTournamentId,captainId);
+        var paidTeam=service.register(captainId,paidTournamentId,registrationRequest());
+        assertThat(paidTeam.status()).isEqualTo(TeamStatus.PENDING_PAYMENT);
+        assertThat(paidTeam.paymentExpiresAt()).isNotNull();
+        verify(teams,times(2)).save(any(TournamentTeam.class));
     }
 }
