@@ -43,15 +43,15 @@ class RazorpayGatewayInputValidationTest {
     void paymentAndWebhookSignaturesRequireExactConstantTimeComparableValues() {
         RazorpayGateway gateway = gateway();
         String paymentSignature = SignatureSupport.hmac("order_123|pay_456", "secret");
-        String webhookSignature = SignatureSupport.hmac("{\\"event\\":\\"payment.captured\\"}", "webhook-secret");
+        String webhookSignature = SignatureSupport.hmac("{\"event\":\"payment.captured\"}", "webhook-secret");
 
         assertAll(
                 () -> assertTrue(gateway.verifyPayment("order_123", "pay_456", paymentSignature)),
                 () -> assertFalse(gateway.verifyPayment("order_123", "pay_456", paymentSignature.toUpperCase())),
                 () -> assertFalse(gateway.verifyPayment("order_123", "pay_456", null)),
-                () -> assertTrue(gateway.verifyWebhook("{\\"event\\":\\"payment.captured\\"}", webhookSignature)),
-                () -> assertFalse(gateway.verifyWebhook("{\\"event\\":\\"payment.failed\\"}", webhookSignature)),
-                () -> assertFalse(gateway.verifyWebhook("{\\"event\\":\\"payment.captured\\"}", null))
+                () -> assertTrue(gateway.verifyWebhook("{\"event\":\"payment.captured\"}", webhookSignature)),
+                () -> assertFalse(gateway.verifyWebhook("{\"event\":\"payment.failed\"}", webhookSignature)),
+                () -> assertFalse(gateway.verifyWebhook("{\"event\":\"payment.captured\"}", null))
         );
     }
 
