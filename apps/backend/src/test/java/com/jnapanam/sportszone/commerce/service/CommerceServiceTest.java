@@ -189,4 +189,42 @@ class CommerceServiceTest {
 
         verify(jdbc,never()).update(contains("insert into commerce_orders"),any(Object[].class));
     }
+
+    @Test void successfulCheckoutPersistsOrderReservesStockRedeemsLoyaltyAndNotifiesCustomer() {
+        UUID user=UUID.randomUUID(),responseId=UUID.randomUUID();
+        Map<String,Object> row=checkoutRow(2,5,1000,18);
+        row.put("product_loyalty_percent",10.0);
+        row.put("category_loyalty_percent",50.0);
+        when(jdbc.queryForList(contains("from commerce_cart_items"),eq(user))).thenReturn(List.of(row));
+        when(jdbc.query(contains("select * from commerce_shop_settings"),any(RowMapper.class)))
+            .thenReturn(List.of(settings(true,false,true)));
+        when(jdbc.queryForObject(contains("select coalesce((select points_balance"),eq(Long.class),eq(user)))
+            .thenReturn(10L);
+        when(jdbc.update(anyString(),any(Object[].class))).thenReturn(1);
+        Order expected=new Order(responseId,"ORDER-OK","PLACED","PICKUP","PAY_AT_PICKUP","PENDING",
+            2000,360,0,2360,2,200,2160,"Customer","9999999999",null,null,null,null,
+            Instant.now(),List.of(new OrderItem("SKU-1","Racket","Standard",1000,2,360,2360)));
+        when(jdbc.queryForObject(eq("select * from commerce_orders where id=? and user_id=?"),
+            any(RowMapper.class),any(UUID.class),eq(user))).thenReturn(expected);
+
+        Order result=service.checkout(user,pickup(2L));
+
+        assertEquals(expected,result);
+        org.mockito.ArgumentCaptor<Object[]> orderArgs=org.mockito.ArgumentCaptor.forClass(Object[].class);
+        verify(jdbc).update(contains("insert into commerce_orders"),orderArgs.capture());
+        assertEquals(2000L,orderArgs.getValue()[6]);
+        assertEquals(360L,orderArgs.getValue()[7]);
+        assertEquals(2360L,orderArgs.getValue()[9]);
+        assertEquals(2L,orderArgs.getValue()[10]);
+        assertEquals(200L,orderArgs.getValue()[11]);
+        assertEquals(2160L,orderArgs.getValue()[12]);
+        verify(jdbc).update(contains("update loyalty_wallets set points_balance=points_balance-"),any(Object[].class));
+        verify(jdbc).update(contains("insert into loyalty_transactions"),any(Object[].class));
+        verify(jdbc).update(contains("insert into commerce_order_items"),any(Object[].class));
+        verify(jdbc).update(contains("update commerce_variants set stock_quantity=stock_quantity-"),any(Object[].class));
+        verify(jdbc).update(contains("insert into commerce_stock_movements"),any(Object[].class));
+        verify(jdbc).update(contains("delete from commerce_cart_items"),eq(user));
+        verify(notifications).lifecycle(eq(user),eq("COMMERCE"),eq("Shop order placed"),
+            argThat(message->message.startsWith("Order JNZ-SHOP-")&&message.endsWith("was placed successfully.")));
+    }
 }
