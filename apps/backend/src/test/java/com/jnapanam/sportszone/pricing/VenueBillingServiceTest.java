@@ -290,4 +290,45 @@ class VenueBillingServiceTest {
         verify(jdbc).update(contains("insert into venue_billing_documents"),any(Object[].class));
         verify(jdbc).update(contains("insert into venue_billing_email_deliveries"),any(Object[].class));
     }
+
+    @Test void validInterstateInvoiceIssuesWithIgstAndQueuesDelivery() {
+        UUID paymentId=UUID.randomUUID(),referenceId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        var customer=mock(com.jnapanam.sportszone.identity.model.User.class);
+        when(customer.getFullName()).thenReturn("Customer One");
+        when(order.getStatus()).thenReturn(PaymentStatus.PAID);
+        when(order.getPurpose()).thenReturn(PaymentPurpose.MEMBERSHIP);
+        when(order.getReferenceId()).thenReturn(referenceId);
+        when(order.getUser()).thenReturn(customer);
+        when(order.getReceiptNumber()).thenReturn("PN-RECEIPT-100");
+        when(order.getOriginalAmountPaise()).thenReturn(11000L);
+        when(order.getAmountPaise()).thenReturn(11000L);
+        when(order.getDiscountPaise()).thenReturn(0L);
+        when(order.getLoyaltyPointsUsed()).thenReturn(0L);
+        when(order.getBillingGrossPaise()).thenReturn(11000L);
+        when(order.getBillingTaxablePaise()).thenReturn(10000L);
+        when(order.getBillingTaxPaise()).thenReturn(1000L);
+        when(order.getBillingRatePercent()).thenReturn(new java.math.BigDecimal("10.00"));
+        when(order.getBillingLoyaltyTenderPaise()).thenReturn(0L);
+        when(orders.findById(paymentId)).thenReturn(Optional.of(order));
+        when(jdbc.queryForList(contains("from venue_billing_documents where payment_order_id=? and kind='INVOICE'"),eq(paymentId)))
+            .thenReturn(List.of());
+        when(jdbc.queryForList(contains("from venue_billing_profile where id=1"))).thenReturn(List.of(Map.of(
+            "legalName","Arena Pvt Ltd","gstin","29ABCDE1234F1Z5","registeredAddress","Bengaluru",
+            "stateCode","29","serviceAccountingCode","9983","signatory","Director")));
+        when(jdbc.queryForObject("select coalesce(e_invoice_applicable,false) from venue_billing_profile where id=1",Boolean.class))
+            .thenReturn(false);
+        when(jdbc.queryForObject(contains("select p.name from customer_memberships"),eq(String.class),eq(referenceId)))
+            .thenReturn("Annual Membership");
+        when(jdbc.queryForObject("select nextval('venue_billing_document_seq')",Long.class)).thenReturn(12L);
+
+        var result=service.issueInvoice(paymentId,
+            new VenueBillingService.InvoiceDetails("27ABCDE1234F1Z5","27","Mumbai","IGST","27"));
+
+        assertEquals("ISSUED",result.get("state"));
+        assertEquals(11000L,result.get("totalPaise"));
+        assertEquals("JNZ26-00000012",result.get("documentNumber"));
+        verify(jdbc).update(contains("insert into venue_billing_documents"),any(Object[].class));
+        verify(jdbc).update(contains("insert into venue_billing_email_deliveries"),any(Object[].class));
+    }
 }
