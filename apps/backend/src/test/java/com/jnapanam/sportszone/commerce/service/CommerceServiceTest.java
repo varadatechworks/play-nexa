@@ -227,4 +227,15 @@ class CommerceServiceTest {
         verify(notifications).lifecycle(eq(user),eq("COMMERCE"),eq("Shop order placed"),
             argThat(message->message.startsWith("Order JNZ-SHOP-")&&message.endsWith("was placed successfully.")));
     }
+
+    @Test void removeCartDeletesOnlyTheRequestedUsersVariantAndReturnsFreshCart() {
+        UUID user=UUID.randomUUID(),variant=UUID.randomUUID();
+        when(jdbc.query(anyString(),any(RowMapper.class),eq(user))).thenReturn(List.of());
+
+        Cart result=service.removeCart(user,variant);
+
+        assertTrue(result.items().isEmpty());
+        assertEquals(0L,result.subtotalPaise());
+        verify(jdbc).update("delete from commerce_cart_items where user_id=? and variant_id=?",user,variant);
+    }
 }
