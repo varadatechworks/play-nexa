@@ -94,7 +94,10 @@ class RazorpayCaptureVerificationTest {
   var response=service.verify(userId,callback);
   assertEquals(PaymentStatus.PAID,response.status());
   assertEquals("pay_already_captured",response.providerPaymentId());
-  verifyNoInteractions(gateway,notifications,loyalty);
+  verify(gateway,never()).verifyPayment(anyString(),anyString(),anyString());
+  verify(gateway,never()).fetchPayment(anyString());
+  verify(gateway).publicKey();
+  verifyNoInteractions(notifications,loyalty);
   verify(booking,never()).paid();
  }
  @Test void invalidPaymentOrderIdDoesNotReachProvider(){
