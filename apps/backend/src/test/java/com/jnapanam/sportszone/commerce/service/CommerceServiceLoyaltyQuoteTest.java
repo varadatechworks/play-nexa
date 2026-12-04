@@ -64,12 +64,11 @@ class CommerceServiceLoyaltyQuoteTest {
 
     @Test void settingsInitializesTheSingletonDefaultsWhenNoRowExists() {
         when(jdbc.query(anyString(),any(RowMapper.class))).thenReturn(List.of(),List.of(settings()));
-        when(jdbc.update(contains("insert into commerce_shop_settings"),any(Object[].class))).thenReturn(1);
 
         ShopSettings result=service.settings();
 
         assertEquals(settings(),result);
-        verify(jdbc).update(contains("on conflict(singleton_id) do nothing"),any(Object[].class));
+        verify(jdbc).update(contains("on conflict(singleton_id) do nothing"));
         verify(jdbc,times(2)).query(contains("select * from commerce_shop_settings"),any(RowMapper.class));
     }
 }
