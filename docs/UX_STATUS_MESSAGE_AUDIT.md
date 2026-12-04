@@ -39,7 +39,7 @@ For web, use appropriate `role="status"` / `role="alert"` live regions. For Reac
 | `/subscriptions` | Subscription loading/error/empty and action feedback. |
 | `/memberships` | Public membership-plan catalogue; loading, retryable error and empty state via `LiveMemberships`; PR #38. |
 | `/shop` | Resilient settings/catalogue/cart loading, partial failures, checkout and payment-due feedback. |
-| `/shop-counter` | Order/product/sale/return load errors and action notices. |
+| `/shop-counter` | Independent orders/products/sales/returns loading, partial-load preservation, retryable error announcement and contextual empty states; PR #79. |
 | `/tenant-invitation` | Accepting state, active-membership confirmation and expired/missing invitation alerts. |
 | `/operations` | Booking queue plus incident/equipment/handover partial-load errors, retry, empty states and save confirmations; PR #40. |
 | `/operations/front-desk` | Walk-in pending/success/error and equipment loading/empty/retry states; PR #36. |
@@ -48,7 +48,7 @@ For web, use appropriate `role="status"` / `role="alert"` live regions. For Reac
 | `/admin/app-management` | Retryable error when release policy cannot load; no longer silently blank; PR #36. |
 | `/admin/arena-branding` | Loading, save success and error states. |
 | `/admin/billing` | Billing/tax/payment load, save and invoice-issue feedback. |
-| `/admin/bookings` | Filter/load errors, action busy state and cancellation/refund transparency. |
+| `/admin/bookings` | Filter/load errors, action busy state, cancellation/refund transparency and accessible success/error live regions; PR #83. |
 | `/admin/commerce` | Catalogue/order lifecycle loading, validation and action feedback. |
 | `/admin/errors` | Error-log loading, filter and retry states. |
 | `/admin/features` | Explicit loading/retry/empty states and separate success/error announcements; PR #34. |
@@ -58,7 +58,7 @@ For web, use appropriate `role="status"` / `role="alert"` live regions. For Reac
 | `/admin/pricing` | Pricing/tax loading, validation, slot-query errors and save feedback. |
 | `/admin/promotions` | Loading, create/update success and error states. |
 | `/admin/release-readiness` | Independent support/payment data loading and partial-failure reporting. |
-| `/admin/subscriptions` | Subscription/charge loading, error and action feedback. |
+| `/admin/subscriptions` | Independent membership/training/offer/agreement/charge loading, partial-load preservation, retryable errors and false-empty suppression; PR #90. |
 | `/admin/tenant-memberships` | Membership loading, permission and mutation feedback. |
 | `/admin/uat-otp` | Intentionally returns not-found; fixed-OTP administration is not exposed on the live production site. |
 | `/admin/users` | Loading, error and save/role-update announcements; PR #42. |
@@ -94,48 +94,51 @@ Public static routes do not need artificial spinners. Data-backed routes must ne
 
 ## Regression and CI evidence
 
-Latest successful page-quality run (PR #79; all three suites completed independently):
+Latest successful page-quality run (PR #90; all three suites completed independently):
 
 | Suite | Tests | Passed | Failed |
 |---|---:|---:|---:|
-| Web Node contract tests | 108 | 108 | 0 |
+| Web Node contract tests | 113 | 113 | 0 |
 | Mobile contract tests | 37 | 37 | 0 |
 | Platform contract tests | 47 | 47 | 0 |
 
-Latest integrated backend verification branch (PR #80, based on main after the recent payment, subscription, webhook, tenancy and Shop Counter merges):
+Latest integrated backend verification branch (PR #92, based on main after payment, subscription, billing, tenancy, Shop Counter and tournament-registration changes):
 
 | Suite | Tests | Passed | Failed |
 |---|---:|---:|---:|
-| Backend unit + PostgreSQL integration tests | 477 | 477 | 0 |
+| Backend unit + PostgreSQL integration tests | 499 | 499 | 0 |
 
-The PR #80 JaCoCo report measured 433 backend classes:
+The PR #92 JaCoCo report measured 433 backend classes:
 
 | Backend metric | Covered | Total | Coverage |
 |---|---:|---:|---:|
-| Instructions | 32,992 | 50,760 | 65.00% |
-| Branches | 2,231 | 4,295 | 51.94% |
-| Lines | 3,683 | 5,282 | 69.73% |
+| Instructions | 33,769 | 50,768 | 66.52% |
+| Branches | 2,316 | 4,297 | 53.90% |
+| Lines | 3,767 | 5,284 | 71.29% |
 
-The [PR #80 backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47316347980) retains the JaCoCo HTML/XML artifact and ranked missed-instruction class list. These are backend-only coverage figures. Web/mobile contract test counts are not application-source coverage percentages; those packages still do not publish trustworthy line/branch coverage reports.
+The [PR #92 backend verification run](https://github.com/varadatechworks/play-nexa/actions/runs/47319435421) retains the JaCoCo HTML/XML artifact and ranked missed-instruction class list. These are backend-only coverage figures. Web/mobile contract test counts are not application-source coverage percentages; those packages still do not publish trustworthy line/branch coverage reports.
 
 ### Next backend test targets from the latest JaCoCo class report
 
 | Class | Missed instructions | Missed branches |
 |---|---:|---:|
-| VenueBillingService | 556 | 72 |
-| RecurringSubscriptionService | 542 | 56 |
-| TournamentService | 530 | 76 |
 | CommerceService | 511 | 47 |
-| RazorpayGateway | 503 | 81 |
-| BookingService | 466 | 92 |
+| TournamentService | 473 | 65 |
+| BookingService | 456 | 89 |
 | ShopCounterService | 442 | 37 |
 | Release1OperationsService | 434 | 14 |
-| TrainingService | 398 | 55 |
+| TrainingService | 399 | 56 |
+| RazorpayGateway | 395 | 59 |
 | PaymentService | 386 | 88 |
 | OperatorAssignmentService | 347 | 33 |
+| RecurringSubscriptionService | 318 | 45 |
 | AdvancedLifecycleService | 314 | 0 |
+| HostedPaymentCheckoutController | 304 | 36 |
+| VenueBillingService | 303 | 54 |
+| RegistrationEmailOtpService | 302 | 32 |
+| PlayerGrowthController | 300 | 14 |
 
-Recent PRs #70–#78 added recurring validation, refund error handling, tournament validation, payment idempotency, refund-balance and webhook-envelope checks, recurring authorization expiry and payment-verification ownership tests. Continue with business-critical branches in VenueBillingService, RecurringSubscriptionService, TournamentService, CommerceService, RazorpayGateway and BookingService. Prefer behavior-level validation, authorization, idempotency and persistence-boundary tests over line-only assertions.
+Recent PRs #81–#92 added valid interstate/intrastate invoice issuance, recurring start token hashing and duplicate-payment guards, team-registration validation, fixture lifecycle tests and a controlled bye-fixture result conflict. Continue with behavior-level coverage in CommerceService, TournamentService, BookingService, ShopCounterService, Release1OperationsService, TrainingService, RazorpayGateway and PaymentService. Prefer authorization, state-transition, idempotency and persistence-boundary tests over line-only assertions.
 
 ## Remaining release gates
 
