@@ -33,4 +33,14 @@ class TenantDomainResolverNormalizationTest {
         assertNull(TenantDomainResolver.normalizeHostname("bad_label.example.test"));
         assertNull(TenantDomainResolver.normalizeHostname("a".repeat(254)));
     }
+
+    @Test void databaseHostingModeAcceptsOnlyDedicatedDeploymentAliases() {
+        assertNull(TenantDomainResolver.databaseHostingMode(null));
+        assertEquals("CUSTOMER_HOSTED",TenantDomainResolver.databaseHostingMode(" customer-hosted "));
+        assertEquals("PLAYNEXA_MANAGED_SINGLE_TENANT",
+            TenantDomainResolver.databaseHostingMode("playnexa-managed-single-tenant"));
+        assertEquals("PLAYNEXA_MANAGED_SINGLE_TENANT",TenantDomainResolver.databaseHostingMode("dedicated"));
+        assertNull(TenantDomainResolver.databaseHostingMode("multi-tenant-saas"));
+        assertNull(TenantDomainResolver.databaseHostingMode("unknown"));
+    }
 }
