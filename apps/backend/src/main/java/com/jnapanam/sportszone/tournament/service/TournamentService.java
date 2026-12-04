@@ -304,6 +304,8 @@ public class TournamentService {
     @Transactional
     public FixtureResponse result(UUID id, FixtureResultRequest request) {
         TournamentFixture fixture = fixture(id);
+        if (fixture.getAwayTeam() == null)
+            throw new ConflictException("Bye fixtures do not accept a match result");
         if (fixture.getTournament().getFormat() == TournamentFormat.SINGLE_ELIMINATION
                 && request.homeScore() == request.awayScore()) throw new BadRequestException("Elimination match cannot end in a draw");
         fixture.result(request.homeScore(), request.awayScore());

@@ -25,18 +25,23 @@ import com.jnapanam.sportszone.tenancy.TenantContextHolder;
 import com.jnapanam.sportszone.tournament.dto.TournamentRequest;
 import com.jnapanam.sportszone.tournament.dto.TeamRegistrationRequest;
 import com.jnapanam.sportszone.tournament.dto.TournamentStatusRequest;
+import com.jnapanam.sportszone.tournament.dto.FixtureResultRequest;
+import com.jnapanam.sportszone.tournament.dto.FixtureScheduleRequest;
 import com.jnapanam.sportszone.tournament.dto.OrganizerReviewRequest;
 import com.jnapanam.sportszone.tournament.model.OrganizerApplication;
 import com.jnapanam.sportszone.tournament.model.OrganizerStatus;
 import com.jnapanam.sportszone.tournament.model.TeamStatus;
 import com.jnapanam.sportszone.tournament.model.TournamentTeam;
 import com.jnapanam.sportszone.tournament.model.TournamentTeamMember;
+import com.jnapanam.sportszone.tournament.model.TournamentFixture;
 import com.jnapanam.sportszone.tournament.model.Tournament;
 import com.jnapanam.sportszone.tournament.model.TournamentFormat;
 import com.jnapanam.sportszone.tournament.model.TournamentStatus;
 import com.jnapanam.sportszone.tournament.repository.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Optional;
 import java.util.List;
 import java.util.Set;
@@ -365,5 +370,93 @@ class TournamentServiceTenantMembershipTest {
         assertThat(paidTeam.status()).isEqualTo(TeamStatus.PENDING_PAYMENT);
         assertThat(paidTeam.paymentExpiresAt()).isNotNull();
         verify(teams,times(2)).save(any(TournamentTeam.class));
+    }
+
+    private Tournament fixtureTournament(TournamentFormat format) {
+        return new Tournament("FIX-"+UUID.randomUUID().toString().substring(0,8),"Fixture Cup",null,sport,organizer,
+            format,LocalDate.now().minusDays(1),LocalDate.now().plusDays(1),
+            LocalDate.now().plusDays(2),LocalDate.now().plusDays(3),2,8,BigDecimal.ZERO);
+    }
+
+    private TournamentTeam fixtureTeam(Tournament tournament,String name) {
+        User captain=mock(User.class);
+        when(captain.getId()).thenReturn(UUID.randomUUID());
+        when(captain.getFullName()).thenReturn(name+" Captain");
+        return new TournamentTeam(tournament,captain,name,false,null);
+    }
+
+    @Test void oddSingleEliminationFieldCreatesOneByeFixtureAndClosesRegistration() {
+        UUID tournamentId=UUID.randomUUID();
+        Tournament tournament=fixtureTournament(TournamentFormat.SINGLE_ELIMINATION);
+        List<TournamentTeam> registered=List.of(fixtureTeam(tournament,"Falcons"),
+            fixtureTeam(tournament,"Tigers"),fixtureTeam(tournament,"Eagles"));
+        List<TournamentFixture> saved=new ArrayList<>();
+        when(tournaments.findById(tournamentId)).thenReturn(Optional.of(tournament));
+        when(fixtures.existsByTournamentId(tournamentId)).thenReturn(false);
+        when(teams.findByTournamentIdAndStatusOrderByRegisteredAtAsc(tournamentId,TeamStatus.REGISTERED))
+            .thenReturn(registered);
+        when(fixtures.save(any(TournamentFixture.class))).thenAnswer(invocation->{
+            TournamentFixture fixture=invocation.getArgument(0);saved.add(fixture);return fixture;
+        });
+        when(fixtures.findByTournamentIdOrderByRoundNumberAscMatchNumberAsc(tournamentId))
+            .thenAnswer(invocation->saved);
+
+        var result=service.generate(tournamentId);
+
+        assertThat(result).hasSize(2);
+        assertThat(saved.stream().filter(f->f.getAwayTeam()==null)).hasSize(1);
+        assertThat(tournament.getStatus()).isEqualTo(TournamentStatus.REGISTRATION_CLOSED);
+    }
+
+    @Test void leagueFixtureAllowsDrawAndCompletesWithoutSelectingAWinner() {
+        Tournament tournament=fixtureTournament(TournamentFormat.LEAGUE);
+        TournamentTeam home=fixtureTeam(tournament,"Falcons"),away=fixtureTeam(tournament,"Tigers");
+        TournamentFixture fixture=new TournamentFixture(tournament,1,1,home,away);
+        when(fixtures.findById(fixture.getId())).thenReturn(Optional.of(fixture));
+
+        var result=service.result(fixture.getId(),new FixtureResultRequest(2,2));
+
+        assertThat(result.status()).isEqualTo(com.jnapanam.sportszone.tournament.model.FixtureStatus.COMPLETED);
+        assertThat(result.winner()).isNull();
+        assertThat(result.homeScore()).isEqualTo(2);
+        assertThat(result.awayScore()).isEqualTo(2);
+    }
+
+    @Test void eliminationFixtureRejectsDrawBeforePersistingResult() {
+        Tournament tournament=fixtureTournament(TournamentFormat.SINGLE_ELIMINATION);
+        TournamentTeam home=fixtureTeam(tournament,"Falcons"),away=fixtureTeam(tournament,"Tigers");
+        TournamentFixture fixture=spy(new TournamentFixture(tournament,1,1,home,away));
+        when(fixtures.findById(fixture.getId())).thenReturn(Optional.of(fixture));
+
+        assertThrows(BadRequestException.class,
+            ()->service.result(fixture.getId(),new FixtureResultRequest(1,1)));
+
+        verify(fixture,never()).result(anyInt(),anyInt());
+    }
+
+    @Test void byeFixtureRejectsResultWithAConflictInsteadOfAnUnexpectedServerError() {
+        Tournament tournament=fixtureTournament(TournamentFormat.SINGLE_ELIMINATION);
+        TournamentTeam home=fixtureTeam(tournament,"Falcons");
+        TournamentFixture fixture=spy(new TournamentFixture(tournament,1,1,home,null));
+        when(fixtures.findById(fixture.getId())).thenReturn(Optional.of(fixture));
+
+        assertThrows(ConflictException.class,
+            ()->service.result(fixture.getId(),new FixtureResultRequest(3,0)));
+
+        verify(fixture,never()).result(anyInt(),anyInt());
+    }
+
+    @Test void schedulingRejectsAnUnknownFacilityBeforeChangingFixture() {
+        Tournament tournament=fixtureTournament(TournamentFormat.LEAGUE);
+        TournamentFixture fixture=spy(new TournamentFixture(tournament,1,1,
+            fixtureTeam(tournament,"Falcons"),fixtureTeam(tournament,"Tigers")));
+        UUID facilityId=UUID.randomUUID();
+        when(fixtures.findById(fixture.getId())).thenReturn(Optional.of(fixture));
+        when(facilities.findById(facilityId)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class,
+            ()->service.schedule(fixture.getId(),new FixtureScheduleRequest(facilityId,Instant.now().plusSeconds(3600))));
+
+        verify(fixture,never()).schedule(any(),any());
     }
 }
