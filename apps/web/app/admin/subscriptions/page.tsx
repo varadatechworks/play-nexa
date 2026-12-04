@@ -24,13 +24,21 @@ export default function AdminSubscriptions(){
  const [agreements,setAgreements]=useState<Agreement[]>([]);
  const [charges,setCharges]=useState<Charge[]>([]);
  const [error,setError]=useState("");const [notice,setNotice]=useState("");
- const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);
- async function load(){setLoading(true);try{
- const [m,t,o,a,c]=await Promise.all([
+ const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [failedSections,setFailedSections]=useState<string[]>([]);
+ async function load(){setLoading(true);
+ const results=await Promise.allSettled([
  api<Option[]>("/api/v1/admin/memberships/plans"),api<Option[]>("/api/v1/admin/training/batches"),
  api<Offering[]>("/api/v1/admin/subscriptions/offerings"),api<Agreement[]>("/api/v1/admin/subscriptions"),api<Charge[]>("/api/v1/admin/subscriptions/charges")]);
- setMemberships(m);setTraining(t);setOfferings(o);setAgreements(a);setCharges(c);setError("");
- }catch(e){setError(errorMessage(e));}finally{setLoading(false)}}
+ const [m,t,o,a,c]=results;const failed:string[]=[];
+ if(m.status==="fulfilled")setMemberships(m.value);else failed.push("membership plans");
+ if(t.status==="fulfilled")setTraining(t.value);else failed.push("training batches");
+ if(o.status==="fulfilled")setOfferings(o.value);else failed.push("recurring offerings");
+ if(a.status==="fulfilled")setAgreements(a.value);else failed.push("customer agreements");
+ if(c.status==="fulfilled")setCharges(c.value);else failed.push("charge ledger");
+ setFailedSections(failed);
+ setError(failed.length?("Some subscription sections could not be refreshed: "+failed.join(", ")+". Successful sections remain available; retry to refresh all."):"");
+ setLoading(false);
+ }
  useEffect(()=>{void load()},[]);
  const options=(kind==="MEMBERSHIP"?memberships:training).filter(o=>o.status==="ACTIVE");
  function selectReference(id:string){setReferenceId(id);const record=options.find(o=>o.id===id);if(record){setTitle(record.name+" recurring");setAmount(String(kind==="TRAINING"?((Math.round(Number(record.fee??0)*100/Math.max(2,Number(totalCycles)||3)))/100).toFixed(2):(record.price??"")));}}
@@ -59,7 +67,7 @@ export default function AdminSubscriptions(){
  }
  return <main className={styles.page}><header><span className={styles.eyebrow}>ADMIN · RECURRING PAYMENTS</span><h1>Membership & Training Subscriptions</h1><p>Configure explicit recurring prices, mandate durations and paid-cycle records. One-time plans remain unchanged.</p></header>
  <div className={styles.notice}>Safety: recurring billing is disabled at backend startup unless <code>RECURRING_SUBSCRIPTIONS_ENABLED=true</code>. Do not enable until Razorpay Subscriptions appears in your dashboard, test mandates are successful and the webhook events are subscribed.</div>
- {error&&<div className={styles.error} role="alert">{error}</div>}{notice&&<div className={styles.success} role="status">{notice}</div>}
+ {error&&<div className={styles.error} role="alert">{error} <button type="button" onClick={()=>void load()} disabled={loading}>{loading?"Retrying…":"Retry"}</button></div>}{notice&&<div className={styles.success} role="status" aria-live="polite">{notice}</div>}{loading&&<p role="status" aria-live="polite">Loading recurring subscription data…</p>}
  <section className={styles.card}><h2>Create Razorpay plan</h2><p>Available to Super Admin only. The total number of cycles must fit the membership duration or remaining training batch dates.</p>
  <div className={styles.form}><label>Product type<select disabled={!superAdmin||busy} value={kind} onChange={e=>{setKind(e.target.value as "MEMBERSHIP"|"TRAINING");setReferenceId("");setTitle("");setAmount("");}}><option value="MEMBERSHIP">Membership renewal</option><option value="TRAINING">Training installment</option></select></label>
  <label>Existing active {kind==="MEMBERSHIP"?"membership plan":"training batch"}<select value={referenceId} disabled={!superAdmin||busy} onChange={e=>selectReference(e.target.value)}><option value="">Choose product</option>{options.map(o=><option key={o.id} value={o.id}>{o.name} {o.code?"("+o.code+")":""}</option>)}</select></label>
@@ -72,15 +80,15 @@ export default function AdminSubscriptions(){
  <button className={styles.primary} type="button" disabled={!superAdmin||busy||!referenceId} onClick={()=>void create()}>{busy?"Working…":"Create test Razorpay recurring plan"}</button>
  </section>
  <section className={styles.card}><div className={styles.heading}><h2>Configured recurring offers</h2><button type="button" onClick={()=>void load()}>Refresh</button></div>
- {loading?<p>Loading…</p>:offerings.length===0?<p>No recurring offerings configured.</p>:
+ {loading?<p role="status">Loading recurring offerings…</p>:failedSections.includes("recurring offerings")?<p role="alert">Recurring offerings could not be loaded. Retry to refresh this section.</p>:offerings.length===0?<p role="status">No recurring offerings configured.</p>:
  <div className={styles.scroll}><table><thead><tr><th>Offering</th><th>Type</th><th>Charge</th><th>Period</th><th>Cycles</th><th>Visible</th><th>Action</th></tr></thead>
  <tbody>{offerings.map(o=><tr key={o.id}><td><strong>{o.title}</strong><small>{o.razorpayPlanId}</small></td><td>{o.kind}</td><td>{money(o.amountPaise)}</td><td>Every {o.interval} {o.period}</td><td>{o.totalCycles}</td><td>{o.enabled?"Published":"Hidden"}</td><td><button disabled={!superAdmin||busy} onClick={()=>void toggle(o.id,!o.enabled)}>{o.enabled?"Hide":"Publish"}</button></td></tr>)}</tbody></table></div>}
  </section>
- <section className={styles.card}><h2>Customer recurring agreements</h2>{agreements.length===0?<p>No agreements yet.</p>:
+ <section className={styles.card}><h2>Customer recurring agreements</h2>{failedSections.includes("customer agreements")?<p role="alert">Customer agreements could not be loaded. Retry to refresh this section.</p>:agreements.length===0?<p role="status">No agreements yet.</p>:
  <div className={styles.scroll}><table><thead><tr><th>Customer</th><th>Offering</th><th>Status</th><th>Paid cycles</th><th>Subscription ID</th><th>Action</th></tr></thead><tbody>
  {agreements.map(a=><tr key={a.id}><td><b>{a.ownerName}</b><small>{a.email}</small></td><td>{a.title}</td><td>{a.status}</td><td>{a.paidCycles}</td><td>{a.subscriptionId}</td><td>{!["CANCELLED","COMPLETED","EXPIRED"].includes(a.status)&&<button disabled={!superAdmin||busy} onClick={()=>void cancel(a.id)}>Stop future billing</button>}</td></tr>)}</tbody></table></div>}</section>
  <section className={styles.card}><h2>Captured recurring installment ledger</h2>
- {charges.length===0?<p>No confirmed subscription charges yet.</p>:<div className={styles.scroll}><table><thead><tr><th>Customer</th><th>Offering</th><th>Charge date</th><th>Amount</th><th>Refunded</th><th>Provider payment</th></tr></thead><tbody>
+ {failedSections.includes("charge ledger")?<p role="alert">The captured installment ledger could not be loaded. Retry to refresh this section.</p>:charges.length===0?<p role="status">No confirmed subscription charges yet.</p>:<div className={styles.scroll}><table><thead><tr><th>Customer</th><th>Offering</th><th>Charge date</th><th>Amount</th><th>Refunded</th><th>Provider payment</th></tr></thead><tbody>
  {charges.map(c=><tr key={c.id}><td>{c.customerName}</td><td>{c.title}</td><td>{new Date(c.chargedAt).toLocaleDateString("en-IN")}</td><td>{money(c.amountPaise)}</td><td>{money(c.refundedPaise)}</td><td>{c.providerPaymentId}</td></tr>)}</tbody></table></div>}
  </section>
  <p className={styles.hint}>Settlement reconciliation, refunds and mandate changes must be checked against the Razorpay dashboard before moving to live billing.</p>
