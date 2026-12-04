@@ -331,4 +331,48 @@ class VenueBillingServiceTest {
         verify(jdbc).update(contains("insert into venue_billing_documents"),any(Object[].class));
         verify(jdbc).update(contains("insert into venue_billing_email_deliveries"),any(Object[].class));
     }
+
+    @Test void validIntrastateInvoiceSplitsOddTaxPaiseWithoutLosingTheRemainder() throws Exception {
+        UUID paymentId=UUID.randomUUID(),referenceId=UUID.randomUUID();
+        PaymentOrder order=mock(PaymentOrder.class);
+        var customer=mock(com.jnapanam.sportszone.identity.model.User.class);
+        when(customer.getFullName()).thenReturn("Customer Two");
+        when(order.getStatus()).thenReturn(PaymentStatus.PAID);
+        when(order.getPurpose()).thenReturn(PaymentPurpose.MEMBERSHIP);
+        when(order.getReferenceId()).thenReturn(referenceId);
+        when(order.getUser()).thenReturn(customer);
+        when(order.getReceiptNumber()).thenReturn("PN-RECEIPT-101");
+        when(order.getOriginalAmountPaise()).thenReturn(11001L);
+        when(order.getAmountPaise()).thenReturn(11001L);
+        when(order.getDiscountPaise()).thenReturn(0L);
+        when(order.getLoyaltyPointsUsed()).thenReturn(0L);
+        when(order.getBillingGrossPaise()).thenReturn(11001L);
+        when(order.getBillingTaxablePaise()).thenReturn(10000L);
+        when(order.getBillingTaxPaise()).thenReturn(1001L);
+        when(order.getBillingRatePercent()).thenReturn(new java.math.BigDecimal("10.01"));
+        when(order.getBillingLoyaltyTenderPaise()).thenReturn(0L);
+        when(orders.findById(paymentId)).thenReturn(Optional.of(order));
+        when(jdbc.queryForList(contains("from venue_billing_documents where payment_order_id=? and kind='INVOICE'"),eq(paymentId)))
+            .thenReturn(List.of());
+        when(jdbc.queryForList(contains("from venue_billing_profile where id=1"))).thenReturn(List.of(Map.of(
+            "legalName","Arena Pvt Ltd","gstin","29ABCDE1234F1Z5","registeredAddress","Bengaluru",
+            "stateCode","29","serviceAccountingCode","9983","signatory","Director")));
+        when(jdbc.queryForObject("select coalesce(e_invoice_applicable,false) from venue_billing_profile where id=1",Boolean.class))
+            .thenReturn(false);
+        when(jdbc.queryForObject(contains("select p.name from customer_memberships"),eq(String.class),eq(referenceId)))
+            .thenReturn("Monthly Membership");
+        when(jdbc.queryForObject("select nextval('venue_billing_document_seq')",Long.class)).thenReturn(13L);
+
+        service.issueInvoice(paymentId,
+            new VenueBillingService.InvoiceDetails(null,"29","Bengaluru","CGST_SGST","29"));
+
+        org.mockito.ArgumentCaptor<Object[]> inserted=org.mockito.ArgumentCaptor.forClass(Object[].class);
+        verify(jdbc).update(contains("insert into venue_billing_documents"),inserted.capture());
+        String snapshot=(String)inserted.getValue()[9];
+        Map<?,?> details=new ObjectMapper().readValue(snapshot,Map.class);
+        assertEquals(500,details.get("cgstPaise"));
+        assertEquals(501,details.get("sgstPaise"));
+        assertEquals(0,details.get("igstPaise"));
+        assertEquals(11001,details.get("totalPaise"));
+    }
 }
