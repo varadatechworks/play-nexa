@@ -281,4 +281,42 @@ class RecurringSubscriptionServiceTest {
         verify(gateway,never()).plan(anyString(),anyLong(),anyString(),anyInt());
         verify(db,never()).update(contains("insert into recurring_offerings"),any(Object[].class));
     }
+
+    @Test void expiredOrUnknownAuthorizationTokenCannotExposeCheckoutDetails() {
+        String validShape="D".repeat(43);
+        when(db.queryForList(contains("authorization_expires_at>now()"),any(Object[].class)))
+            .thenReturn(List.of());
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertThrows(NotFoundException.class,()->service.checkout(validShape));
+
+        verify(gateway,never()).key();
+    }
+
+    @Test void authorizationRejectsMalformedPaymentIdsAndMissingSignatures() {
+        UUID agreementId=UUID.randomUUID();
+        String token="E".repeat(43);
+        String providerId="sub_expected";
+        when(db.queryForList(contains("authorization_token_hash"),any(Object[].class)))
+            .thenReturn(List.of(Map.of("id",agreementId,"provider_subscription_id",providerId)));
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        assertThrows(BadRequestException.class,
+            ()->service.verifiedAuthorization(token,"x",providerId,"signature"));
+        assertThrows(BadRequestException.class,
+            ()->service.verifiedAuthorization(token,"pay_12345",providerId,null));
+
+        verify(gateway,never()).sign(anyString());
+        verify(db,never()).update(anyString(),any(Object[].class));
+    }
+
+    @Test void ownerChargeHistoryNeverUsesTheAdministrativeUnscopedQuery() {
+        UUID owner=UUID.randomUUID();
+        when(db.queryForList(contains("where a.owner_id=?"),eq(owner))).thenReturn(List.of());
+        var service=new RecurringSubscriptionService(db,gateway,true);
+
+        service.charges(owner,false);
+
+        verify(db,never()).queryForList(contains("join users u on u.id=a.owner_id order by"));
+    }
 }
