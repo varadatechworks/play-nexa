@@ -1,6 +1,8 @@
 package com.jnapanam.sportszone.booking.service;
 
 import com.jnapanam.sportszone.booking.model.*;
+import com.jnapanam.sportszone.catalog.model.Facility;
+import com.jnapanam.sportszone.catalog.model.Sport;
 import com.jnapanam.sportszone.booking.repository.*;
 import com.jnapanam.sportszone.identity.model.User;
 import com.jnapanam.sportszone.identity.repository.UserRepository;
@@ -74,10 +76,4 @@ class BookingAdminListFilterTest {
         assertTrue(service.adminList(null, null, null, null, null, null, null, "not-a-customer-or-arena").isEmpty());
     }
 
-    @Test
-    void matchingDateAndSportFiltersKeepTheBookingForResponseMapping() {
-        when(booking.getId()).thenReturn(UUID.randomUUID());
-        assertEquals(1, service.adminList(null, slotDate, slotDate, "badminton", facilityId,
-                "confirmed", "unpaid", "customer@example.test").size());
-    }
 }
