@@ -176,4 +176,17 @@ class CommerceServiceTest {
         verify(jdbc).update(contains("transaction_type,points,description"),any(Object[].class));
         verify(notifications).lifecycle(user,"COMMERCE","Shop order cancelled","Order ORD-3 was cancelled.");
     }
+
+    @Test void normalizedPayAtPickupCannotBypassDisabledFacilityPaymentSetting() {
+        UUID user=UUID.randomUUID();
+        when(jdbc.queryForList(contains("from commerce_cart_items"),eq(user)))
+            .thenReturn(List.of(checkoutRow(1,4,1000,0)));
+        when(jdbc.query(contains("select * from commerce_shop_settings"),any(RowMapper.class)))
+            .thenReturn(List.of(settings(true,true,false)));
+
+        assertThrows(IllegalArgumentException.class,()->service.checkout(user,
+            new CheckoutRequest("PICKUP"," PAY_AT_PICKUP ","Customer","9999999999",null,null,null,null,0L)));
+
+        verify(jdbc,never()).update(contains("insert into commerce_orders"),any(Object[].class));
+    }
 }
