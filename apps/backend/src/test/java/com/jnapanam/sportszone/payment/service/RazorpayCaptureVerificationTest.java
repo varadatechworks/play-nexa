@@ -82,4 +82,28 @@ class RazorpayCaptureVerificationTest {
   verify(booking).paid();
   verify(loyalty).earn(user,order);
  }
+
+ @Test void paymentCannotBeVerifiedByAnotherUsersAccount(){
+  UUID stranger=UUID.randomUUID();
+  assertThrows(NotFoundException.class,()->service.verify(stranger,callback));
+  verifyNoInteractions(gateway,notifications,loyalty);
+  verify(booking,never()).paid();
+ }
+ @Test void repeatedVerificationOfAlreadyPaidOrderIsIdempotent(){
+  order.paid("pay_already_captured");
+  var response=service.verify(userId,callback);
+  assertEquals(PaymentStatus.PAID,response.status());
+  assertEquals("pay_already_captured",response.providerPaymentId());
+  verify(gateway,never()).verifyPayment(anyString(),anyString(),anyString());
+  verify(gateway,never()).fetchPayment(anyString());
+  verify(gateway).publicKey();
+  verifyNoInteractions(notifications,loyalty);
+  verify(booking,never()).paid();
+ }
+ @Test void invalidPaymentOrderIdDoesNotReachProvider(){
+  when(orders.findById(any())).thenReturn(Optional.empty());
+  assertThrows(NotFoundException.class,
+    ()->service.verify(userId,new VerifyPaymentRequest(UUID.randomUUID(),"pay_abc123","sig")));
+  verifyNoInteractions(gateway,notifications,loyalty);
+ }
 }
