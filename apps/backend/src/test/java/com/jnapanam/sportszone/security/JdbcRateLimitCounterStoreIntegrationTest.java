@@ -34,7 +34,7 @@ class JdbcRateLimitCounterStoreIntegrationTest {
     }
 
     @Test
-    void expiredCounterRowsAreRemovedByCleanup() {
+    void expiredCounterRowsAreRemovedByCleanup() throws Exception {
         String key = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8)));
         jdbc.update("""
