@@ -122,3 +122,5 @@ For production:
 ## Privileged MFA rollout — V69
 
 PR #134 merged Flyway V69. Apply it after V68. The migration adds failed-attempt and lockout fields to privileged_mfa. Privileged MFA now permits at most five invalid codes before a 15-minute lockout and enforces a 60-second resend cooldown. No new environment secret is required for this email-OTP control. TOTP authenticator parity remains a separate security requirement.
+
+PR #135 merged: production startup now checks that api_rate_limit_buckets exists and that the active runtime role has SELECT, INSERT, UPDATE and DELETE privileges. Ensure the V67 migration and grants are present before starting the production backend.
