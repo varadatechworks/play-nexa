@@ -102,7 +102,7 @@ Production startup verifies the current PostgreSQL role's rolsuper and rolbypass
 
 ## Security rollout notes — 2026-12-06
 
-The following database and session changes are being delivered in order and must not be deployed out of order:
+The following database and session changes are merged. Production deployment must apply them in Flyway version order:
 
 1. **V67 — shared rate-limit counters (PR #129):** after Flyway applies the migration, grant the dedicated runtime role SELECT, INSERT, UPDATE and DELETE on api_rate_limit_buckets. The application stores only a SHA-256 bucket key, not the raw client IP. If the database is unavailable, authentication and sensitive upload endpoints intentionally fail closed with 503/no-store.
 2. **V68 — refresh-token families (PR #130):** deploy only after V67 is present. Existing refresh tokens are backfilled as independent families with a 30-day absolute expiry. New sessions use a 14-day inactivity window bounded by the 30-day family expiry. Reuse of a rotated token revokes its active family and requires sign-in again.
