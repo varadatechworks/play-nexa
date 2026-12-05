@@ -44,7 +44,7 @@ async function apiResponseError(response: Response,path:string):Promise<ApiError
   const status=response.status;
   const body=await response.json().catch(()=>null) as Record<string,unknown>|null;
   const detail=safeDetail(body);
-  if(status===401 && path==="/api/v1/auth/login") {
+  if(status===401 && (path==="/api/v1/auth/login" || path==="/api/v1/auth/web/login")) {
     // An MFA challenge is a server-declared state, NOT a phrase inferred from
     // an invalid-credentials message. Otherwise a wrong password opens MFA.
     if(body?.code==="MFA_REQUIRED")
