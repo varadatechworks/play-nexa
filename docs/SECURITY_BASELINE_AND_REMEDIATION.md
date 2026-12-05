@@ -137,7 +137,7 @@ This review compares PlayNexa against the BuildPro security patterns previously 
 | Web session protection | Open high priority | Browser refresh tokens remain in localStorage and are accessible to same-origin JavaScript. Migrate to HttpOnly Secure SameSite cookies or a server-side BFF with explicit CSRF and Origin validation. Mobile uses Expo SecureStore. |
 | Runtime/database isolation | Dedicated mode hardened; shared SaaS blocked | Production rejects superuser/BYPASSRLS runtime roles. Tenant-owned tables, composite tenant FKs, FORCE RLS and async tenant scoping remain incomplete; do not enable shared SaaS. |
 | Supply-chain and code scanning | Partially implemented | CodeQL, Gitleaks, npm audits, OSV and Dependabot workflows exist. PR #129 backend OSV gate passed after the Spring Boot/Tomcat upgrade. Full web build-tool advisories, repository security settings and whole-repository OSV triage remain open. |
-| Security headers and browser policy | Needs deployment verification | Spring Security supplies baseline response headers; Next.js next.config.ts currently has no explicit application-wide security-header policy. Verify CSP, HSTS, frame, MIME, referrer and permissions policies at the actual hosting edge. |
+| Security headers and browser policy | Baseline implemented; CSP/deployment verification open | PR #132 adds HSTS, frame, MIME, referrer and permissions headers for Next.js and Cloudflare Pages. A nonce-based CSP and public-origin verification remain open. |
 | Operational resilience | Not yet evidenced end-to-end | Verify encrypted backups and restore, secret rotation, alerting, incident response, TLS/HSTS, ClamAV health, payment reconciliation and least-privilege migration/runtime identities. |
 
 ### Prioritized remaining work
@@ -165,3 +165,6 @@ A source review and green CI do not prove production configuration or constitute
 - PR #129 and PR #130 are merged. Main contains V67 and V68 in ascending Flyway order.
 - PR #133 adds a PostgreSQL integration test that asserts both versions are successfully recorded and the new table/columns exist together. Keep production rollout blocked until that combined CI check passes and deployment DB grants are verified.
 - PR #132 adds baseline web headers and remains open; CSP is still deferred pending a script/origin inventory.
+
+- PR #132 merged: baseline browser headers are implemented in both hosting paths; CSP and deployed-origin verification remain open.
+- PR #133 is validating both V67 and V68 together. Backend tests and backend-security passed on its current head; do not call the integrated migration gate fully green until all remaining checks finish.
