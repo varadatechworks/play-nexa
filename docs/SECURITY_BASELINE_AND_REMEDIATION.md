@@ -7,17 +7,19 @@ See the companion [STRIDE threat model](SECURITY_THREAT_MODEL.md) for trust boun
 
 ## Executive status
 
-PlayNexa already has meaningful security foundations: JWT issuer validation, password hashing, refresh-token hashing/rotation/revocation, privileged MFA, endpoint/method authorization, tenant-membership role scoping, a production configuration guard, payment idempotency, signed webhook verification, audit events, upload size/type checks, and a fail-closed shared-SaaS gate.
+PlayNexa has meaningful security foundations: BCrypt password hashing, issuer-validated HS256 JWTs, hashed/rotated refresh tokens, privileged MFA, method and tenant-membership authorization, production configuration checks, payment idempotency, signed webhook verification, API audit events, upload size/type checks, ClamAV scanning, and a fail-closed shared-SaaS gate.
 
 The highest-risk architectural gap remains **shared SaaS tenant data-plane isolation**. The code-level shared SaaS certification flag remains false; shared SaaS must not be enabled by environment variables or deployment configuration alone.
 
-The highest-risk operational gaps found in this source review are:
-1. Authentication rate limiting previously trusted arbitrary `X-Forwarded-For` values and did not cover OTP registration/email OTP endpoints. The fix and negative tests are in PR #101; see CI status before considering it complete.
-2. The rate limiter remains process-local. It does not enforce a consistent quota across multiple backend replicas.
-3. All three MultipartFile upload paths—profile photos, event images and booking address proofs—now call a ClamAV INSTREAM scanner before persistence (PRs #102 and #104); production upload paths fail closed with 503 when scanning is disabled or unavailable. Sensitive uploads also have a stricter ten-per-minute per-IP quota. Image decode/re-encode remains a separate hardening item.
-4. PR #103 adds CodeQL, Gitleaks, production npm audit and Dependabot automation. The full web development-tool dependency inventory still reports advisories; PR #103 adds a recursive OSV scan for npm and Maven (including Maven transitive dependencies); it is report-only until the first full scan is reviewed. Repository-level dependency graph/alerts and GitHub secret-scanning/push-protection settings still require owner verification.
-5. Tenant context/membership authorization is not equivalent to tenant-owned database rows, composite foreign keys, PostgreSQL RLS, or tenant-aware asynchronous work.
-6. Web refresh tokens are currently stored in localStorage, which leaves them accessible to same-origin JavaScript and therefore exposed if an XSS flaw occurs. Mobile native uses Expo SecureStore. Audit location/device/session fields are not proof of physical client location or device identity.
+Current operational risks and status:
+1. PR #101 is merged: authentication rate limiting ignores untrusted X-Forwarded-For values and covers auth/OTP/recovery routes. The limiter remains process-local and does not enforce a consistent quota across replicas.
+2. PRs #102 and #104 are merged: all three MultipartFile upload paths—profile photos, event images and booking address proofs—scan through ClamAV INSTREAM before persistence. Production uploads fail closed with 503 if scanning is disabled or unavailable; sensitive uploads also have a ten-per-minute per-IP quota. Image decode/re-encode remains open.
+3. PR #105 is merged: production startup rejects PostgreSQL runtime roles that are superuser, have BYPASSRLS, or cannot be verified.
+4. PR #103 adds CodeQL, Gitleaks, production npm audit, recursive OSV dependency scanning and weekly Dependabot. Production npm audits are green for web/mobile; mobile full inventory is clean. The full web development-tool inventory reports 15 advisories (6 moderate, 9 high) and remains report-only pending reviewed toolchain upgrades. OSV results are report-only pending review of the first full Maven/npm scan.
+5. Shared tenant membership/context checks are not equivalent to tenant-owned database rows, composite foreign keys, PostgreSQL FORCE RLS, or tenant-aware asynchronous work.
+6. Web refresh tokens are still stored in localStorage and remain accessible to same-origin JavaScript; migrate to HttpOnly Secure SameSite cookies or a server-side BFF with CSRF/origin protections. Mobile native uses Expo SecureStore.
+7. Audit location/device/session fields are not proof of physical client location or device identity. Client coordinates must be treated as untrusted metadata.
+8. GitHub dependency graph/alerts and repository secret-scanning/push-protection settings require owner verification.
 
 ## BuildPro comparison
 
@@ -73,11 +75,14 @@ BuildPro is the implementation reference, not a claim that the two applications 
 - Client coordinates and User-Agent are untrusted claims, not device/location attestation. Define retention, access control, export and deletion policies before production compliance claims.
 
 ### Runtime and CI
-- Backend Docker runtime uses a dedicated non-root `spring` user.
+- Backend Docker runtime uses a dedicated non-root spring user.
 - Backend CI runs Maven verify with PostgreSQL integration tests and JaCoCo reporting; platform, web and mobile contract jobs are separate.
-- PR #103 introduces CodeQL Java and JavaScript/TypeScript analysis, Gitleaks full-history scanning, production npm audit gates, a report-only full npm dependency inventory and weekly Dependabot updates. Treat these as complete only after the PR's exact head SHA is green.
-- The repository's dependency graph was not available to the Dependency Review action. Enable dependency graph/Dependabot alerts and secret scanning/push protection in repository settings, then verify those settings separately.
-- Maven transitive dependency vulnerability scanning is still open. Web/mobile contract counts are not app-source coverage. No browser/device UAT or complete frontend/mobile source coverage claim is made here.
+- PR #103 adds CodeQL Java and JavaScript/TypeScript analysis, Gitleaks full-history scanning, blocking production npm audits, a report-only full web dependency inventory, recursive OSV scanning for Maven/npm, and weekly Dependabot updates. The security scans and contract jobs passed on the prior reviewed head; the latest documentation/OSV workflow revision must pass on its exact head before merge.
+- Gitleaks allowlists only exact deterministic test JWT fixture values in two test-only files; it does not broadly ignore test paths.
+- Production npm audit is green for web and mobile. Full mobile dependency inventory is clean. Full web build-tool inventory reports 15 advisories (6 moderate, 9 high); those toolchain upgrades need separate compatibility/build validation and are not hidden by the blocking production audit.
+- OSV scanning includes Maven transitive dependency resolution and npm lockfiles; it is report-only until the initial result set is triaged and suppressions/upgrade work are reviewed.
+- The repository dependency graph was unavailable to the Dependency Review action. Enable dependency graph/Dependabot alerts and GitHub secret scanning/push protection in repository settings, then verify those settings separately.
+- Web/mobile contract counts are not app-source coverage. No browser/device UAT or complete frontend/mobile source coverage claim is made here.
 - Web refresh tokens are currently in localStorage; move web sessions to HttpOnly Secure SameSite cookies or a server-side BFF, with CSRF/origin protections, before a stronger XSS/session-security claim.
 
 ## Remediation register
@@ -85,7 +90,7 @@ BuildPro is the implementation reference, not a claim that the two applications 
 | Priority | Gap | Required implementation / evidence | Status |
 |---|---|---|---|
 | P0 | Shared SaaS data isolation | Tenant-owned schema, tenant IDs, composite FKs/unique constraints, FORCE RLS, non-superuser DB role, transaction-local tenant context, async/cache/storage/webhook scope, hostile cross-tenant tests | Production non-superuser/no-BYPASSRLS role is now enforced (#105); tenant schema/RLS/context/scoping tests remain open and shared mode blocked |
-| P1 | Auth rate-limit spoofing and OTP coverage | Trust XFF only behind explicit trusted proxy; cover login, refresh, registration, SMS/email OTP and recovery; 429 + Retry-After | PR #101; CI pending |
+| P1 | Auth rate-limit spoofing and OTP coverage | Trust XFF only behind explicit trusted proxy; cover login, refresh, registration, SMS/email OTP and recovery; 429 + Retry-After | Implemented and merged (#101); process-local only |
 | P1 | Distributed auth/upload quotas | Shared Redis/database/edge limiter with atomic fixed/sliding window, fail-closed policy and abuse telemetry | Auth routes and sensitive uploads are rate-limited per process (#101, #104); shared quota and abuse telemetry remain open |
 | P1 | Upload malware and content sanitization | ClamAV INSTREAM or equivalent scanner, bounded stream, timeout, fail closed on scanner unavailable, infected-file rejection, image decode/re-encode | All MultipartFile paths scan before persistence (#102, #104); production service provisioning and image re-encoding open |
 | P1 | Web refresh-token exposure | Replace localStorage refresh-token storage with HttpOnly Secure SameSite cookie or server-side BFF; add CSRF/origin checks and session regression tests | Open; mobile native uses SecureStore |
