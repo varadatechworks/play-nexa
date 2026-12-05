@@ -117,7 +117,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return;
         }
         if (count > endpointLimit) {
-            response.setStatus(HttpServletResponse.SC_TOO_MANY_REQUESTS);
+            response.setStatus(429);
             response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
             response.setHeader("Cache-Control", "no-store");
             response.setHeader("Retry-After", Long.toString(60 - (now % 60)));
