@@ -2,6 +2,7 @@ package com.jnapanam.sportszone.content.controller;
 
 import com.jnapanam.sportszone.common.exception.BadRequestException;
 import com.jnapanam.sportszone.common.exception.NotFoundException;
+import com.jnapanam.sportszone.security.ClamAvUploadScanner;
 import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
@@ -19,8 +20,12 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 public class EventMediaController {
     private static final int MAX_BYTES = 2 * 1024 * 1024;
     private final JdbcTemplate jdbc;
+    private final ClamAvUploadScanner malwareScanner;
 
-    public EventMediaController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public EventMediaController(JdbcTemplate jdbc, ClamAvUploadScanner malwareScanner) {
+        this.jdbc = jdbc;
+        this.malwareScanner = malwareScanner;
+    }
 
     @PostMapping(value="/api/v1/admin/content/media/images", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN')")
@@ -31,6 +36,7 @@ public class EventMediaController {
         // Validate actual file signatures rather than trusting multipart content-type or filename.
         String type = detectedType(bytes);
         if (type == null) throw new BadRequestException("Only JPG, PNG and WebP images are supported");
+        malwareScanner.scan(bytes);
         UUID id = UUID.randomUUID();
         jdbc.update("insert into event_media_images(id,data,content_type,byte_size) values (?, ?, ?, ?)",
                 id, bytes, type, bytes.length);
