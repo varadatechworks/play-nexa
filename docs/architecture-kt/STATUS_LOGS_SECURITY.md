@@ -108,3 +108,4 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 - Audit events exist, but hash-linked append-only evidence, retention policy, restricted export and alerting remain open.
 - Image uploads are ClamAV-scanned before persistence, but decode/re-encode and private object storage/retrieval controls remain open.
 - Shared SaaS remains disabled; tenant-owned rows, composite FKs, ENABLE+FORCE RLS, transaction-local tenant context and hostile async cross-tenant tests are still mandatory.
+- **PR #132 (open at review time):** adds X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy and HSTS to both Next.js runtime and Cloudflare Pages static-hosting configuration. CSP is intentionally deferred until third-party script/payment/API origins are inventoried and a nonce-based policy can be tested.
