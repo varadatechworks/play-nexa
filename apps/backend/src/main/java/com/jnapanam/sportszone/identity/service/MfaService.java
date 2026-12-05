@@ -18,21 +18,26 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class MfaService {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final long LOCKOUT_SECONDS = 15 * 60L;
+    private static final long RESEND_COOLDOWN_SECONDS = 60L;
+
     @Value("${app.security.privileged-mfa-required:true}")
     boolean required;
     private final JdbcTemplate jdbc;
     private final PasswordEncoder encoder;
     private final NotificationProviderRegistry providers;
     private final boolean localConsoleMfa;
-
 
     public MfaService(JdbcTemplate jdbc, PasswordEncoder encoder, NotificationProviderRegistry providers,
             @Value("${app.security.local-console-mfa:false}") boolean localConsoleMfa,
@@ -59,11 +64,13 @@ public class MfaService {
         return user.getRoles().stream().anyMatch(role -> role.getName() == RoleName.ADMIN);
     }
 
-    @Transactional(noRollbackFor = MfaChallengeRequiredException.class)
+    @Transactional(noRollbackFor = {MfaChallengeRequiredException.class, UnauthorizedException.class,
+            ResponseStatusException.class})
     public void verifyOrChallenge(User user, String code) {
         if (!required || !privileged(user)) return;
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "select enabled,challenge_hash,challenge_expires_at from privileged_mfa where user_id=? for update",
+                "select enabled,challenge_hash,challenge_expires_at,failed_attempts,locked_until,updated_at "
+                        + "from privileged_mfa where user_id=? for update",
                 user.getId());
         if (rows.isEmpty()) {
             jdbc.update("insert into privileged_mfa(id,user_id,enabled) values(?,?,true)",
@@ -74,29 +81,50 @@ public class MfaService {
 
         Map<String, Object> row = rows.get(0);
         if (!Boolean.TRUE.equals(row.get("enabled"))) return;
-        String hash = (String) row.get("challenge_hash");
-        Object expiry = row.get("challenge_expires_at");
-        Instant expiresAt = expiry instanceof Timestamp timestamp ? timestamp.toInstant()
-                : expiry instanceof Instant instant ? instant : null;
+        Instant now = Instant.now();
+        Instant lockedUntil = instant(row.get("locked_until"));
+        if (lockedUntil != null && now.isBefore(lockedUntil)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many verification attempts. Try again later.");
+        }
 
+        String hash = (String) row.get("challenge_hash");
+        Instant expiresAt = instant(row.get("challenge_expires_at"));
         if (code == null || code.isBlank()) {
+            Instant updatedAt = instant(row.get("updated_at"));
+            if (hash != null && expiresAt != null && expiresAt.isAfter(now)
+                    && updatedAt != null && updatedAt.isAfter(now.minusSeconds(RESEND_COOLDOWN_SECONDS))) {
+                throw new MfaChallengeRequiredException();
+            }
             challenge(user);
             throw new MfaChallengeRequiredException();
         }
-        if (hash == null || expiresAt == null || Instant.now().isAfter(expiresAt))
+        if (hash == null || expiresAt == null || !now.isBefore(expiresAt))
             throw new UnauthorizedException("Invalid or expired MFA code");
-        if (!code.matches("[0-9]{6}") || !encoder.matches(code, hash))
+
+        if (!code.matches("[0-9]{6}") || !encoder.matches(code, hash)) {
+            int attempts = row.get("failed_attempts") instanceof Number number ? number.intValue() : 0;
+            int nextAttempt = attempts + 1;
+            if (nextAttempt >= MAX_FAILED_ATTEMPTS) {
+                jdbc.update("update privileged_mfa set challenge_hash=null,challenge_expires_at=null,"
+                                + "failed_attempts=0,locked_until=?,updated_at=now() where user_id=?",
+                        Timestamp.from(now.plusSeconds(LOCKOUT_SECONDS)), user.getId());
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Too many verification attempts. Try again in 15 minutes.");
+            }
+            jdbc.update("update privileged_mfa set failed_attempts=?,updated_at=now() where user_id=?",
+                    nextAttempt, user.getId());
             throw new UnauthorizedException("Invalid MFA code");
-        jdbc.update("update privileged_mfa set challenge_hash=null,challenge_expires_at=null,updated_at=now() where user_id=?",
+        }
+
+        jdbc.update("update privileged_mfa set challenge_hash=null,challenge_expires_at=null,"
+                        + "failed_attempts=0,locked_until=null,updated_at=now() where user_id=?",
                 user.getId());
     }
 
     private void challenge(User user) {
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         String hash = encoder.encode(code);
-        // Deliver immediately, just as registration verification does. A queued security
-        // notification is not sufficient: this endpoint has no authenticated dispatcher.
-        // If SMTP fails, do not persist an unusable challenge or claim the code was sent.
         Notification email = new Notification(user, NotificationChannel.EMAIL, "SECURITY",
                 "Your arena sign-in verification code",
                 "Your verification code is " + code + ". It expires in 10 minutes.");
@@ -104,15 +132,19 @@ public class MfaService {
             try {
                 providers.provider(NotificationChannel.EMAIL).send(email);
             } catch (Exception providerFailure) {
-                // Never claim that a code was delivered, or leak SMTP credentials
-                // through a 500. The transaction rolls back any new MFA row.
-                throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
-                    "Verification email is temporarily unavailable. Please try again.");
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Verification email is temporarily unavailable. Please try again.");
             }
         }
-        jdbc.update("update privileged_mfa set challenge_hash=?,challenge_expires_at=?,updated_at=now() where user_id=?",
+        jdbc.update("update privileged_mfa set challenge_hash=?,challenge_expires_at=?,"
+                        + "failed_attempts=0,locked_until=null,updated_at=now() where user_id=?",
                 hash, Timestamp.from(Instant.now().plusSeconds(600)), user.getId());
         if (localConsoleMfa) System.out.println("[LOCAL TEST ONLY] MFA code for " + user.getEmail() + ": " + code);
+    }
+
+    private static Instant instant(Object value) {
+        if (value instanceof Timestamp timestamp) return timestamp.toInstant();
+        if (value instanceof Instant instant) return instant;
+        return null;
     }
 }
