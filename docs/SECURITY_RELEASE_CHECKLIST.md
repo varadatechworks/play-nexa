@@ -56,3 +56,6 @@ No single percentage or test count certifies security readiness. A release is se
 
 
 Integrated migration evidence: PR #133 merged. The combined PostgreSQL integration test confirms V67 and V68 are both present and recorded successful in Flyway history on the same test database.
+
+
+Additional MFA evidence: PR #134 merged. Privileged email OTP now has five-attempt account lockout, 15-minute cooldown, 60-second resend cooldown and row-locked one-time challenge verification. TOTP authenticator parity and one-time recovery codes remain open.
