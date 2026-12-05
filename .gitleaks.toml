@@ -1,0 +1,13 @@
+title = "PlayNexa secret scanning policy"
+
+[allowlist]
+description = "Known deterministic, non-production JWT fixture values used only in security tests. The path and exact test-key value must both match."
+condition = "AND"
+paths = [
+  '''^apps/backend/src/test/resources/application-test\.yml$''',
+  '''^apps/backend/src/test/java/com/jnapanam/sportszone/security/ProductionConfigurationGuardTest\.java$'''
+]
+regexes = [
+  '''UGxheU5leGEgQXV0b21hdGVkIFRlc3QgSldUIFNlY3JldCE=''',
+  '''UGxheU5leGEgRGV2ZWxvcG1lbnQgSldUIFNlY3JldCAyMDI2IQ=='''
+]
