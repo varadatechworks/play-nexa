@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.head_ref }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Apply non-breaking npm lockfile security updates
@@ -76,7 +76,7 @@ jobs:
         directory: ['apps/web', 'apps/mobile']
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Enforce high/critical vulnerability gate for production dependencies
@@ -92,7 +92,7 @@ jobs:
         directory: ['apps/web', 'apps/mobile']
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Report all locked dependency advisories (including build tooling)
