@@ -53,3 +53,6 @@ Status labels: **Implemented** = code exists and has targeted tests; **In flight
 
 No single percentage or test count certifies security readiness. A release is security-ready only when every applicable control has implementation evidence, negative tests, exact-SHA CI, deployment verification and an owner-approved residual-risk decision.
 | Browser policy | Baseline nosniff/frame/referrer/permissions/HSTS headers | Implemented | PR #132 merged; CSP remains open pending nonce-based policy and origin inventory |
+
+
+Integrated migration evidence: PR #133 merged. The combined PostgreSQL integration test confirms V67 and V68 are both present and recorded successful in Flyway history on the same test database.
