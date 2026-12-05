@@ -61,18 +61,17 @@ public class ClamAvUploadScanner {
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress(host, port), timeoutMillis);
             socket.setSoTimeout(timeoutMillis);
-            try (DataOutputStream output = new DataOutputStream(socket.getOutputStream())) {
-                output.write("zINSTREAM\0".getBytes(StandardCharsets.US_ASCII));
-                int offset = 0;
-                while (offset < bytes.length) {
-                    int length = Math.min(CHUNK_BYTES, bytes.length - offset);
-                    output.writeInt(length);
-                    output.write(bytes, offset, length);
-                    offset += length;
-                }
-                output.writeInt(0);
-                output.flush();
+            DataOutputStream output = new DataOutputStream(socket.getOutputStream());
+            output.write("zINSTREAM\\0".getBytes(StandardCharsets.US_ASCII));
+            int offset = 0;
+            while (offset < bytes.length) {
+                int length = Math.min(CHUNK_BYTES, bytes.length - offset);
+                output.writeInt(length);
+                output.write(bytes, offset, length);
+                offset += length;
             }
+            output.writeInt(0);
+            output.flush();
             String response = readResponse(socket.getInputStream());
             if (response.endsWith(" OK")) return;
             if (response.contains(" FOUND")) {
