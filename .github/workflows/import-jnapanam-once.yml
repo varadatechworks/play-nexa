@@ -19,7 +19,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Check out PlayNexa branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: feature/three-mode-arena-onboarding
           fetch-depth: 0
