@@ -32,7 +32,7 @@ jobs:
         run: node scripts/demo-browser-check.mjs
       - name: Upload desktop and mobile visual evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playnexa-demo-ui-screenshots
           path: .artifacts/*.png
