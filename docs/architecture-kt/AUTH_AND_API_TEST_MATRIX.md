@@ -83,3 +83,18 @@ The Node regression source contracts verify no string-based MFA decision reappea
 - Exercise auth login, refresh, registration, SMS/email OTP request/verify, password recovery and authenticated password change routes; verify 429, `Retry-After` and `Cache-Control: no-store`.
 - Verify safe GET and unrelated public endpoints are not throttled by the auth filter.
 - Multi-replica rate-limit behavior is not covered by the in-process unit tests; verify edge/shared limiter policy in deployment UAT.
+
+
+### Upload malware-scanning regression matrix
+
+- Valid profile image: file size and signature checks pass, ClamAV INSTREAM returns OK, then bytes are persisted.
+- Valid event image: file size and signature checks pass, ClamAV returns OK, then media row is persisted.
+- Invalid image signature or oversized payload: reject before scanner/database interaction.
+- Scanner returns FOUND: reject with 422 and verify no profile/event bytes or metadata are persisted.
+- Scanner timeout, connection refusal, invalid protocol response or missing production configuration: fail closed with 503 and verify no persistence.
+- Development profile with scanner disabled may skip scanning; production profile with scanner disabled must fail closed.
+- Verify 64 KiB chunk framing and terminating zero-length chunk in the ClamAV INSTREAM protocol test.
+
+
+- Address-proof upload: valid PDF/JPEG/PNG is scanned before superseding prior pending review or writing the new record; infected/unavailable scanner responses produce no DB writes.
+- Address-proof, profile-photo and event-image upload POSTs enforce a ten-per-minute per-IP quota and return 429 with Retry-After after the limit.

@@ -1,0 +1,177 @@
+name: PlayNexa security scans
+# Production dependency gates block releases; full build-tool inventory is report-only until major upgrades are validated.
+# Security checks run again whenever this workflow changes, including security-documentation updates.
+# Production database least-privilege is enforced by the backend startup guard.
+# Threat model and security runbooks are maintained with these automated checks.
+# OSV is report-only until dependency baselines are remediated and reviewed.
+# Backend Maven changes are separately gated by backend-dependency-security.yml.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/backend/**'
+      - 'apps/web/**'
+      - 'apps/mobile/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '**/pom.xml'
+      - '.github/workflows/**'
+      - '.github/dependabot.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/backend/**'
+      - 'apps/web/**'
+      - 'apps/mobile/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '**/pom.xml'
+      - '.github/workflows/**'
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  security-events: write
+
+jobs:
+  dependency-remediation-commit:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply non-breaking npm lockfile security updates
+        run: |
+          for directory in apps/web apps/mobile; do
+            (cd "$directory" && npm install --package-lock-only --ignore-scripts && npm audit fix --package-lock-only --ignore-scripts) || true
+          done
+      - name: Commit lockfile-only remediations to this PR branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web/package-lock.json apps/mobile/package-lock.json
+          if git diff --cached --quiet; then
+            echo "No non-breaking lockfile changes were produced."
+            exit 0
+          fi
+          git commit -m "chore(deps): remediate npm audit findings"
+          git push origin "HEAD:${{ github.head_ref }}"
+
+  npm-audit-production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: ['apps/web', 'apps/mobile']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Enforce high/critical vulnerability gate for production dependencies
+        working-directory: ${{ matrix.directory }}
+        run: npm audit --omit=dev --audit-level=high
+
+  npm-audit-full-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: ['apps/web', 'apps/mobile']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Report all locked dependency advisories (including build tooling)
+        working-directory: ${{ matrix.directory }}
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.2'
+      - name: Install Gitleaks
+        run: go install github.com/zricethezav/gitleaks/v8@v8.24.3
+      - name: Scan repository history for exposed secrets
+        run: |
+          status=0
+          "$HOME/go/bin/gitleaks" detect --source . --config .gitleaks.toml --redact --report-format json --report-path "$RUNNER_TEMP/gitleaks-report.json" --exit-code 1 || status=$?
+          if [ -s "$RUNNER_TEMP/gitleaks-report.json" ]; then
+            jq -r '.[] | "rule=\\(.RuleID) file=\\(.File):\\(.StartLine) commit=\\(.Commit)"' "$RUNNER_TEMP/gitleaks-report.json"
+          fi
+          exit "$status"
+      - name: Upload redacted secret-scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-redacted-report
+          path: ${{ runner.temp }}/gitleaks-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  osv-dependency-scan:
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
+    with:
+      scan-args: |-
+        --recursive
+        ./
+      fail-on-vuln: false
+      upload-sarif: true
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+  codeql-java:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL for Java
+        uses: github/codeql-action/init@v3
+        with:
+          languages: java-kotlin
+          build-mode: manual
+          queries: security-extended
+      - name: Build Java backend for analysis
+        run: mvn -B -f apps/backend/pom.xml -DskipTests package
+      - name: Perform Java CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: '/language:java-kotlin'
+
+  codeql-javascript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL for JavaScript and TypeScript
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+      - name: Perform JavaScript and TypeScript CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: '/language:javascript-typescript'

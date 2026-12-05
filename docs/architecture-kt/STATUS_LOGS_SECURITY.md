@@ -69,3 +69,29 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 - BuildPro's ClamAV INSTREAM security pattern is recorded as the parity target. PlayNexa profile/event image uploads currently validate size and image signatures but do not perform antivirus scanning or image re-encoding.
 - Dependency/secret/SAST scanning and complete tenant data-plane isolation remain open. Shared SaaS remains blocked by the hard-coded safety gate.
 - Do not treat source audits or test counts as penetration testing, production verification, or security certification.
+
+
+## Security hardening update — 2026-12-05 (PRs #101–#103)
+
+- PR #101 merged: authentication rate limiting now ignores untrusted forwarded-IP headers, uses configured trusted-proxy peers only, covers auth/OTP/refresh/password recovery routes and returns 429 with Retry-After/no-store. It remains process-local, so a shared edge/Redis limiter is still required for consistent multi-replica quotas.
+- PR #102 merged: profile and event image upload bytes are scanned through ClamAV INSTREAM before persistence. Production uploads fail closed with 503 if malware scanning is disabled, misconfigured or unavailable. Configure APP_SECURITY_UPLOAD_MALWARE_SCAN_ENABLED=true, CLAMAV_HOST and CLAMAV_PORT on a private network; verify the service in deployment UAT.
+- PR #103 adds CodeQL Java/JavaScript analysis, Gitleaks history scanning, production npm audit gates, full npm dependency inventory reporting and weekly Dependabot updates. Do not call these gates complete until all required checks on the latest PR head pass.
+- Web refresh-token storage in localStorage remains an XSS exposure; use an HttpOnly Secure SameSite cookie/BFF with CSRF/origin controls. Native mobile uses Expo SecureStore.
+- Full web build-tool dependency advisories, Maven transitive dependency scanning, repository-level dependency graph/secret scanning settings, image re-encoding, distributed auth throttling and shared SaaS RLS remain open.
+- Updated control inventory: [Security baseline and remediation register](../SECURITY_BASELINE_AND_REMEDIATION.md).
+
+
+- PR #104 merged: booking address-proof documents are scanned before any prior pending submission is superseded or new document bytes are stored. Address-proof, profile-photo and event-image POST routes now have a stricter ten-per-minute per-IP quota. This is still a per-process quota, not a distributed limit.
+
+
+- PR #105 merged: production startup now queries the effective PostgreSQL role and fails closed if it is superuser, has BYPASSRLS or its privilege attributes cannot be verified. Provision a dedicated non-superuser runtime role with no BYPASSRLS and only required table/sequence grants. This is a prerequisite, not a certification of tenant isolation.
+
+
+## First recursive OSV scan — 2026-12-05
+
+- PR #103 OSV scan completed and reported 65 advisory records: 18 backend findings across Jackson 2/Jackson 3/Tomcat and 47 web lockfile findings across Undici, ws, Vite, sharp, image-size, esbuild and Satori. These are advisory records, not 65 distinct root-cause packages.
+- Backend dependency fix is tracked in PR #106: Spring Boot 4.1.2, Jackson BOM 2.21.7/3.1.7 and Tomcat 11.0.29. Verify OSV and Maven dependency tree after the update.
+- Web production npm audit is green; mobile full dependency inventory is clean. Web build-tool advisories remain and require a separate tested upgrade of the Vite/Cloudflare/Vinext toolchain and affected transitive packages.
+- OSV is currently report-only; do not call the Maven dependency baseline clean until the backend fix and post-fix scan are green.
+
+- PR #103 also adds a separate blocking OSV workflow scoped to apps/backend changes. PR #106 is the first patch that will validate the gate against the Spring Boot/Jackson/Tomcat dependency baseline; the recursive whole-repository scan remains report-only while web build-tool findings are triaged.
