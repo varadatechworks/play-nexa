@@ -94,3 +94,7 @@ The Node regression source contracts verify no string-based MFA decision reappea
 - Scanner timeout, connection refusal, invalid protocol response or missing production configuration: fail closed with 503 and verify no persistence.
 - Development profile with scanner disabled may skip scanning; production profile with scanner disabled must fail closed.
 - Verify 64 KiB chunk framing and terminating zero-length chunk in the ClamAV INSTREAM protocol test.
+
+
+- Address-proof upload: valid PDF/JPEG/PNG is scanned before superseding prior pending review or writing the new record; infected/unavailable scanner responses produce no DB writes.
+- Address-proof, profile-photo and event-image upload POSTs enforce a ten-per-minute per-IP quota and return 429 with Retry-After after the limit.
