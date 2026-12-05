@@ -107,7 +107,21 @@ jobs:
       - name: Install Gitleaks
         run: go install github.com/zricethezav/gitleaks/v8@v8.24.3
       - name: Scan repository history for exposed secrets
-        run: "$HOME/go/bin/gitleaks detect --source . --redact --exit-code 1"
+        run: |
+          status=0
+          "$HOME/go/bin/gitleaks" detect --source . --redact --report-format json --report-path "$RUNNER_TEMP/gitleaks-report.json" --exit-code 1 || status=$?
+          if [ -s "$RUNNER_TEMP/gitleaks-report.json" ]; then
+            jq -r '.[] | "rule=\\(.RuleID) file=\\(.File):\\(.StartLine) commit=\\(.Commit)"' "$RUNNER_TEMP/gitleaks-report.json"
+          fi
+          exit "$status"
+      - name: Upload redacted secret-scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-redacted-report
+          path: ${{ runner.temp }}/gitleaks-report.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   codeql-java:
     runs-on: ubuntu-latest
