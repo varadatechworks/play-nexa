@@ -83,4 +83,22 @@ class AuthRateLimitFilterTest {
         filter.doFilter(request, response, new MockFilterChain());
         return response;
     }
+
+    @Test
+    void sensitiveDocumentAndImageUploadsUseStricterTenPerMinuteLimit() throws Exception {
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(60, "");
+        String[] paths = {
+            "/api/v1/profile/address-proof",
+            "/api/v1/profile/photo",
+            "/api/v1/admin/content/media/images"
+        };
+        for (String path : paths) {
+            for (int i = 0; i < 10; i++) {
+                assertEquals(200, invoke(filter, request("POST", path, "198.51.100.40")).getStatus());
+            }
+            MockHttpServletResponse blocked = invoke(filter, request("POST", path, "198.51.100.40"));
+            assertEquals(429, blocked.getStatus(), path);
+            assertNotNull(blocked.getHeader("Retry-After"));
+        }
+    }
 }
