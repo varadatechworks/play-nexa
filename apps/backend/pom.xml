@@ -14,7 +14,7 @@
   <description>Modular sports arena backend for dedicated PlayNexa deployments</description>
   <properties>
     <java.version>21</java.version>
-    <!-- Boot 4.1.2 manages Jackson 2.21.7/3.1.7; pin Tomcat to the latest 11.0.x security release. -->
+    <!-- Backend OSV gate validates Jackson 2/3 and the pinned Tomcat 11.0.x security baseline. -->
     <tomcat.version>11.0.29</tomcat.version>
     <springdoc.version>3.1.0</springdoc.version>
   </properties>
