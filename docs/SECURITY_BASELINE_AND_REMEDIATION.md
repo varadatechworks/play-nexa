@@ -167,4 +167,4 @@ A source review and green CI do not prove production configuration or constitute
 - PR #132 adds baseline web headers and remains open; CSP is still deferred pending a script/origin inventory.
 
 - PR #132 merged: baseline browser headers are implemented in both hosting paths; CSP and deployed-origin verification remain open.
-- PR #133 is validating both V67 and V68 together. Backend tests and backend-security passed on its current head; do not call the integrated migration gate fully green until all remaining checks finish.
+- PR #133 merged: the combined V67/V68 PostgreSQL integration test passed, alongside backend-security, CodeQL, Gitleaks and dependency gates.
