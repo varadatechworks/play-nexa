@@ -115,3 +115,5 @@ For production:
 - Verify the ClamAV service is private, reachable and healthy; production uploads must fail closed if scanning is unavailable.
 - Verify HTTPS/HSTS, CSP and other browser security headers at the actual hosting edge. Do not assume Next.js runtime headers are applied by static hosting.
 - Keep browser refresh-token localStorage migration, privileged TOTP parity, hash-linked audit evidence and shared SaaS isolation as release blockers until completed.
+
+- PR #133 merged: CI integration coverage verifies V67 and V68 are installed together and recorded as successful. Production still requires deployment-side grants and behavior verification.
