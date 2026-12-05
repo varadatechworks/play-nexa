@@ -2,6 +2,7 @@ package com.jnapanam.sportszone.identity.controller;
 
 import com.jnapanam.sportszone.common.exception.BadRequestException;
 import com.jnapanam.sportszone.common.exception.NotFoundException;
+import com.jnapanam.sportszone.security.ClamAvUploadScanner;
 import com.jnapanam.sportszone.identity.dto.UserResponse;
 import com.jnapanam.sportszone.identity.repository.UserRepository;
 import java.io.IOException;
@@ -35,10 +36,12 @@ public class ProfilePhotoController {
 
     private final UserRepository users;
     private final JdbcTemplate jdbc;
+    private final ClamAvUploadScanner malwareScanner;
 
-    public ProfilePhotoController(UserRepository users, JdbcTemplate jdbc) {
+    public ProfilePhotoController(UserRepository users, JdbcTemplate jdbc, ClamAvUploadScanner malwareScanner) {
         this.users=users;
         this.jdbc=jdbc;
+        this.malwareScanner=malwareScanner;
     }
 
     @PostMapping(value="/api/v1/profile/photo", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -56,6 +59,7 @@ public class ProfilePhotoController {
         byte[] bytes=file.getBytes();
         if(bytes.length==0||bytes.length>MAX_BYTES)throw new BadRequestException("Profile photo must be 5 MB or smaller");
         if(!matchesFileSignature(bytes,contentType))throw new BadRequestException("The selected file is not a valid JPG, PNG or WebP image");
+        malwareScanner.scan(bytes);
 
         jdbc.update("""
             insert into user_profile_photos(user_id,media_type,photo_bytes,updated_at)
