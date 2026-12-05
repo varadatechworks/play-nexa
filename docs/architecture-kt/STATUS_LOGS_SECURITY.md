@@ -93,3 +93,5 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 - Backend dependency fix is tracked in PR #106: Spring Boot 4.1.2, Jackson BOM 2.21.7/3.1.7 and Tomcat 11.0.29. Verify OSV and Maven dependency tree after the update.
 - Web production npm audit is green; mobile full dependency inventory is clean. Web build-tool advisories remain and require a separate tested upgrade of the Vite/Cloudflare/Vinext toolchain and affected transitive packages.
 - OSV is currently report-only; do not call the Maven dependency baseline clean until the backend fix and post-fix scan are green.
+
+- PR #103 also adds a separate blocking OSV workflow scoped to apps/backend changes. PR #106 is the first patch that will validate the gate against the Spring Boot/Jackson/Tomcat dependency baseline; the recursive whole-repository scan remains report-only while web build-tool findings are triaged.
