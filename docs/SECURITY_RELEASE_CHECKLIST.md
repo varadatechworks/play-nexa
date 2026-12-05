@@ -54,3 +54,4 @@ Status labels: **Implemented** = code exists and has targeted tests; **In flight
 - [ ] Shared SaaS remains disabled until its independent tenant isolation gate is signed off.
 
 No single percentage or test count certifies security readiness. A release is security-ready only when every applicable control has implementation evidence, negative tests, exact-SHA CI, deployment verification and an owner-approved residual-risk decision.
+| Browser policy | Baseline nosniff/frame/referrer/permissions/HSTS headers | In flight | PR #132; CSP remains open pending nonce-based policy and origin inventory |
