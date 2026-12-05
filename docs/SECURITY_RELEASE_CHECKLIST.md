@@ -10,10 +10,10 @@ Status labels: **Implemented** = code exists and has targeted tests; **In flight
 |---|---|---|---|
 | Identity | BCrypt password hashing, HS256 JWT signature/issuer/expiry | Implemented | SecurityConfig, TokenService, ProductionConfigurationGuard; set prod access expiry to 15 minutes |
 | Identity | Persisted refresh tokens, SHA-256 hash at rest | Implemented | RefreshToken, AuthService |
-| Identity | Refresh rotation concurrency, family replay revocation, 14-day idle / 30-day absolute expiry | In flight | PR #130, V68; merge after PR #129 and exact CI green |
+| Identity | Refresh rotation concurrency, family replay revocation, 14-day idle / 30-day absolute expiry | In flight | PR #130 merged, V68; verify production refresh replay and family revocation |
 | Identity | Privileged MFA | Partial | Email OTP exists; BuildPro TOTP/AES-GCM/recovery-code parity and attempt/replay hardening remain |
 | Authorization | Method security and tenant membership role replacement | Implemented / test expansion open | Endpoint-by-endpoint route/role matrix and hostile tenant tests required |
-| Abuse | Shared atomic auth/recovery/upload throttling; hashed client buckets; fail closed | In flight | PR #129, V67; PostgreSQL table grants and exact CI green required |
+| Abuse | Shared atomic auth/recovery/upload throttling; hashed client buckets; fail closed | In flight | PR #129 merged, V67; verify production table grants and multi-replica behavior |
 | Abuse | Global read/write quotas and edge volumetric DDoS controls | Partial | Not provided by PR #129; configure edge controls and design global quotas |
 | Payments | Idempotency, provider signature verification, amount/currency checks, duplicate webhook handling | Implemented / expand tests | Payment service, Razorpay gateway and webhook lifecycle tests |
 | Uploads | Size/type/signature validation and ClamAV before persistence | Implemented / operational verification | Production ClamAV private service and health check; image decode/re-encode remains open |
