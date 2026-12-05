@@ -84,7 +84,12 @@ async function refreshAccess(): Promise<string | null> {
   if (!refreshPromise) refreshPromise = fetchSafe(`${API_BASE_URL}/api/v1/auth/web/refresh`, {
     method: "POST", credentials: "include",
   }).then(async response => {
-    if (response.status === 401 || response.status === 403) { expireSession(); return null; }
+    if (response.status === 401 || response.status === 403) {
+      // A clean browser with no access token is simply unauthenticated; do not
+      // publish a spurious "session expired" event during initial page load.
+      if (accessToken) expireSession(); else clearSession();
+      return null;
+    }
     if (!response.ok) throw new ApiError(response.status, "Sign-in service temporarily unavailable. Please retry.");
     const tokens = await response.json() as TokenResponse; saveTokens(tokens); return tokens.accessToken;
   }).finally(() => { refreshPromise = null; });
