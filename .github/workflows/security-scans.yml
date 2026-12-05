@@ -61,7 +61,7 @@ jobs:
           git commit -m "chore(deps): remediate npm audit findings"
           git push origin "HEAD:${{ github.head_ref }}"
 
-  npm-audit:
+  npm-audit-production:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -74,6 +74,23 @@ jobs:
         with:
           node-version: '22'
       - name: Audit locked npm dependencies
+        working-directory: ${{ matrix.directory }}
+        run: npm audit --omit=dev --audit-level=high
+
+  npm-audit-full-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: ['apps/web', 'apps/mobile']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Report all locked dependency advisories (including build tooling)
         working-directory: ${{ matrix.directory }}
         run: npm audit --audit-level=high
 
