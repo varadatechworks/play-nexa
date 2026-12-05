@@ -25,13 +25,14 @@ public class WebSessionCookieService {
     private final boolean secure;
 
     public WebSessionCookieService(CorsProperties cors, Environment environment) {
-        this.allowedOrigins = cors.allowedOrigins() == null ? Set.of() : cors.allowedOrigins().stream()
-                .map(WebSessionCookieService::normalizeOrigin)
-                .filter(value -> value != null)
-                .collect(Collectors.toUnmodifiableSet());
         String appEnv = environment.getProperty("APP_ENV", "");
         this.secure = "prod".equalsIgnoreCase(appEnv) || "production".equalsIgnoreCase(appEnv)
                 || environment.acceptsProfiles(Profiles.of("prod", "production"));
+        this.allowedOrigins = cors.allowedOrigins() == null ? Set.of() : cors.allowedOrigins().stream()
+                .map(WebSessionCookieService::normalizeOrigin)
+                .filter(value -> value != null)
+                .filter(value -> !secure || value.startsWith("https://"))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     public void requireTrustedOrigin(HttpServletRequest request) {
