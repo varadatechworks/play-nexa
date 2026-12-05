@@ -57,3 +57,15 @@ These checks run when `APP_ENV=production`/`prod` or an active Spring `prod`/`pr
 ## UI/UX accessibility checklist
 
 Every web/mobile screen requires actual human/automated browser/device validation for keyboard navigation, contrast, touch targets, loading/empty/error/success states, focus management, form label/validation, scroll on narrow Android screens, English/Kannada text overflow and device back behavior. The new `npm run audit:routes` reports **source-level review flags only**; it does not substitute for rendered or device UAT.
+
+
+## Security review delta — 2026-12-05
+
+See [Security baseline, BuildPro comparison and remediation register](../SECURITY_BASELINE_AND_REMEDIATION.md) for the full control inventory, evidence and prioritized gaps.
+
+- Authentication throttling now has a dedicated negative-test suite planned in PR #101: spoofed `X-Forwarded-For`, trusted proxy chain handling, malformed chain fallback, OTP/refresh/password-recovery endpoint coverage, 429/Retry-After and no-store behavior.
+- The filter must use the direct socket peer unless the immediate peer is explicitly configured in `app.security.trusted-proxy-addresses`. A reverse proxy must overwrite/append `X-Forwarded-For` correctly.
+- The limiter is still process-local and is not a distributed abuse-control system. Configure an edge/shared limiter before claiming consistent quotas across multiple replicas.
+- BuildPro's ClamAV INSTREAM security pattern is recorded as the parity target. PlayNexa profile/event image uploads currently validate size and image signatures but do not perform antivirus scanning or image re-encoding.
+- Dependency/secret/SAST scanning and complete tenant data-plane isolation remain open. Shared SaaS remains blocked by the hard-coded safety gate.
+- Do not treat source audits or test counts as penetration testing, production verification, or security certification.
