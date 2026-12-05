@@ -17,7 +17,6 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -36,36 +35,16 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(-110)
 public class AuthRateLimitFilter extends OncePerRequestFilter {
     private static final AtomicLong REQUEST_SEQUENCE = new AtomicLong();
-    private static final String UPSERT_COUNTER = """
-            INSERT INTO api_rate_limit_buckets
-                (bucket_key, window_started_at, request_count, expires_at)
-            VALUES (?, date_trunc('minute', CURRENT_TIMESTAMP), 1,
-                    CURRENT_TIMESTAMP + INTERVAL '3 minutes')
-            ON CONFLICT (bucket_key) DO UPDATE
-            SET window_started_at = CASE
-                    WHEN api_rate_limit_buckets.window_started_at < date_trunc('minute', CURRENT_TIMESTAMP)
-                    THEN date_trunc('minute', CURRENT_TIMESTAMP)
-                    ELSE api_rate_limit_buckets.window_started_at
-                END,
-                request_count = CASE
-                    WHEN api_rate_limit_buckets.window_started_at < date_trunc('minute', CURRENT_TIMESTAMP)
-                    THEN 1
-                    ELSE api_rate_limit_buckets.request_count + 1
-                END,
-                expires_at = CURRENT_TIMESTAMP + INTERVAL '3 minutes'
-            RETURNING request_count
-            """;
-
     private final int limit;
     private final int uploadLimit;
     private final Set<String> trustedProxies;
-    private final JdbcTemplate jdbc;
+    private final RateLimitCounterStore counters;
 
     public AuthRateLimitFilter(
-            JdbcTemplate jdbc,
+            RateLimitCounterStore counters,
             @Value("${app.security.auth-rate-limit-per-minute:60}") int limit,
             @Value("${app.security.trusted-proxy-addresses:}") String trustedProxyAddresses) {
-        this.jdbc = jdbc;
+        this.counters = counters;
         this.limit = Math.max(5, limit);
         this.uploadLimit = Math.max(3, Math.min(this.limit, 10));
         this.trustedProxies = Arrays.stream(trustedProxyAddresses == null ? new String[0] : trustedProxyAddresses.split(","))
@@ -96,7 +75,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         int endpointLimit = isUploadPath(path) ? uploadLimit : limit;
         final Integer count;
         try {
-            count = jdbc.queryForObject(UPSERT_COUNTER, Integer.class, bucketKey);
+            count = counters.increment(bucketKey);
         } catch (RuntimeException unavailable) {
             // Authentication and identity-document endpoints must not run without abuse controls.
             response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
@@ -130,7 +109,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         // Opportunistic TTL cleanup; counters remain shared and bounded by their expiry index.
         if ((REQUEST_SEQUENCE.incrementAndGet() & 1023) == 0) {
             try {
-                jdbc.update("DELETE FROM api_rate_limit_buckets WHERE expires_at < CURRENT_TIMESTAMP");
+                counters.cleanupExpired();
             } catch (RuntimeException ignored) {
                 // Cleanup is best-effort; expiry is still enforced on each bucket upsert.
             }
