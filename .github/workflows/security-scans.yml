@@ -2,6 +2,7 @@ name: PlayNexa security scans
 # Production dependency gates block releases; full build-tool inventory is report-only until major upgrades are validated.
 # Security checks run again whenever this workflow changes, including security-documentation updates.
 # Production database least-privilege is enforced by the backend startup guard.
+# Threat model and security runbooks are maintained with these automated checks.
 
 on:
   pull_request:
