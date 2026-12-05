@@ -95,3 +95,24 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 - OSV is currently report-only; do not call the Maven dependency baseline clean until the backend fix and post-fix scan are green.
 
 - PR #103 also adds a separate blocking OSV workflow scoped to apps/backend changes. PR #106 is the first patch that will validate the gate against the Spring Boot/Jackson/Tomcat dependency baseline; the recursive whole-repository scan remains report-only while web build-tool findings are triaged.
+
+
+## Security hardening update — 2026-12-06
+
+- **PR #129 (merged):** replaces process-local authentication/upload rate counters with atomic PostgreSQL fixed-window counters shared across backend replicas. Bucket keys are SHA-256 hashes; raw IP addresses are not stored. The limiter fails closed with 503/no-store when PostgreSQL is unavailable. V67 is merged and must be applied and the runtime role granted SELECT/INSERT/UPDATE/DELETE on api_rate_limit_buckets. This only covers auth/recovery/password and sensitive upload paths; global read/write and edge DDoS quotas remain open.
+- PR #129 also upgrades Spring Boot 4.1.2 and Tomcat 11.0.29. The backend OSV gate passed on the latest observed PR head; backend tests and CodeQL Java were still running at the time this note was written. Do not merge until all required checks pass on the exact head SHA.
+- **PR #130 (merged):** adds refresh-token family lineage, row-locked rotation/logout, 14-day idle expiry and 30-day absolute family expiry. Reuse of a revoked token, device mismatch, expired family or inactive account revokes active descendants. Logout revokes the family. V68 is merged and must be applied after V67. Its backend OSV check was against the pre-upgrade base and must be rerun after PR #129 updates main.
+- Browser refresh-token storage in apps/web/lib/api.ts remains localStorage. This is still a high-priority XSS/session-theft risk. Native mobile uses Expo SecureStore. Cookie/BFF migration must include CSRF and Origin validation.
+- Privileged PlayNexa MFA currently uses email OTP. It does not yet have BuildPro's TOTP, AES-256-GCM secret protection, one-time recovery codes and explicit replay protections.
+- The database-backed limiter does not provide global read/write quotas or volumetric DDoS mitigation. Edge controls remain required.
+- Audit events exist, but hash-linked append-only evidence, retention policy, restricted export and alerting remain open.
+- Image uploads are ClamAV-scanned before persistence, but decode/re-encode and private object storage/retrieval controls remain open.
+- Shared SaaS remains disabled; tenant-owned rows, composite FKs, ENABLE+FORCE RLS, transaction-local tenant context and hostile async cross-tenant tests are still mandatory.
+- **PR #132 merged:** adds X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy and HSTS to both Next.js runtime and Cloudflare Pages static-hosting configuration. CSP is intentionally deferred until third-party script/payment/API origins are inventoried and a nonce-based policy can be tested.
+
+- PR #129 merged: distributed PostgreSQL rate limits and Spring Boot 4.1.2/Tomcat 11.0.29 dependency baseline. Backend OSV, backend-security, backend tests, CodeQL, Gitleaks and npm audit checks passed on the exact PR head.
+- PR #130 merged: refresh-token family replay protection and privileged MFA challenge row locking. Backend tests, backend-security, CodeQL, Gitleaks, npm audits and OSV checks passed on its PR head. Production rollout still requires applying V67 then V68 and verifying runtime grants/behavior.
+- PR #133 merged adds integrated PostgreSQL migration-order coverage on current main. PR #132 merged adds baseline browser security headers; CSP remains deferred pending origin/script inventory.
+
+- PR #132 merged: baseline browser headers now exist in Next.js server config and Cloudflare Pages _headers. CSP remains deferred until script/payment/API origins are inventoried and a nonce-based policy is tested.
+- PR #133 merged: integrated PostgreSQL migration test for V67+V68 passed backend unit/integration tests and backend-security on its exact head; CodeQL Java and remaining workflow checks were still running at last review.

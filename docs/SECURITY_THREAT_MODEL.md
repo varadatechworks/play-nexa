@@ -69,3 +69,28 @@ Trust boundaries:
 ## Security release rule
 
 No single percentage or test count certifies security readiness. Each control must have code evidence, negative tests, green CI on the exact SHA, deployment configuration evidence and a maintained operator/QA runbook. Do not enable shared SaaS or claim 98% security readiness while any P0/P1 release blocker above remains open.
+
+
+## Security review delta — 2026-12-06
+
+| Threat | PlayNexa status | Required mitigation / verification |
+|---|---|---|
+| Distributed authentication abuse | The prior in-memory limiter could be bypassed across replicas and reset on restart. PR #129 replaces it with atomic PostgreSQL counters and fail-closed 503 behavior. | Merge only after backend/security/OSV checks pass. Ensure runtime DB role can use V67 table. Add edge-level volumetric controls; this limiter is not a DDoS service. |
+| Refresh-token replay and concurrent rotation | Prior refresh rotation revoked one token but did not revoke active descendants and did not serialize concurrent refreshes. PR #130 adds row locking, family lineage, replay-family revocation and 14-day idle/30-day absolute bounds. | Merge after PR #129 and re-run exact checks; V67 must precede V68. Validate replay and concurrent refresh against PostgreSQL integration tests. |
+| Browser token theft via XSS | Web refresh token remains in localStorage; native mobile uses SecureStore. | HttpOnly Secure SameSite cookie or BFF, strict Origin validation and CSRF controls; reduce JS token exposure. |
+| Privileged MFA compromise | Email OTP is implemented, but BuildPro's TOTP/AES-GCM/recovery-code pattern is not present in PlayNexa. | Add attempt throttling, one-time challenge/replay protection, secure TOTP secret encryption and one-time recovery codes, or document explicit residual-risk acceptance. |
+| Audit tampering/repudiation | API audit events exist but a hash-linked append-only chain and operational retention controls are not evidenced. | Add tamper evidence, restricted access, retention, alerting and tested export/recovery. |
+| Supply-chain compromise | CodeQL, Gitleaks, npm audit and OSV workflows exist. PR #129 includes Spring Boot 4.1.2/Tomcat 11.0.29 and its backend OSV gate passed on the observed head. | Keep backend OSV blocking. Resolve web build-tool advisories; verify dependency graph, Dependabot alerts and repository secret-scanning/push-protection settings. |
+
+### Release boundaries reaffirmed
+
+- PR #129 adds shared, database-backed quotas only for authentication/recovery/password and sensitive upload routes. It is not equivalent to BuildPro's persistent global read/write quota policy.
+- PR #130 adds refresh-token family revocation; it does not remove the browser localStorage exposure.
+- ClamAV covers identified multipart upload routes but does not replace safe image decoding/re-encoding or private object-storage authorization.
+- Email OTP MFA is not TOTP MFA. Do not state BuildPro MFA parity until authenticator enrollment, encrypted secret storage, recovery codes, attempt limits and replay tests are implemented.
+- Shared SaaS remains blocked. Database runtime-role least privilege alone does not provide tenant row isolation.
+- All production security claims require deployed configuration evidence, not just source code or CI.
+- PR #132 merged adds baseline browser response headers for both Next.js and Cloudflare Pages static hosting. Content Security Policy remains open pending an origin/script inventory and nonce-based implementation; do not count the header PR as CSP completion.
+
+
+- PR #129 and PR #130 are now merged. PR #133 validates both security migrations together on current main. PR #132 has merged baseline browser-header hardening; CSP remains open.

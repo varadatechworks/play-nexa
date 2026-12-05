@@ -98,3 +98,22 @@ The ClamAV scanner is applied to all backend multipart upload endpoints: profile
 ## Production database runtime role
 
 Production startup verifies the current PostgreSQL role's rolsuper and rolbypassrls attributes. Use a dedicated runtime login role that is neither a superuser nor granted BYPASSRLS, and grant only the required table/sequence privileges. Do not use a database owner/admin role as the application runtime identity. Startup fails closed if the role is over-privileged or the role attributes cannot be queried. Migration ownership and runtime access should be separated where the hosting platform supports it.
+
+
+## Security rollout notes — 2026-12-06
+
+The following database and session changes are merged. Production deployment must apply them in Flyway version order:
+
+1. **V67 — shared rate-limit counters (PR #129):** after Flyway applies the migration, grant the dedicated runtime role SELECT, INSERT, UPDATE and DELETE on api_rate_limit_buckets. The application stores only a SHA-256 bucket key, not the raw client IP. If the database is unavailable, authentication and sensitive upload endpoints intentionally fail closed with 503/no-store.
+2. **V68 — refresh-token families (PR #130):** deploy only after V67 is present. Existing refresh tokens are backfilled as independent families with a 30-day absolute expiry. New sessions use a 14-day inactivity window bounded by the 30-day family expiry. Reuse of a rotated token revokes its active family and requires sign-in again.
+
+For production:
+- Set APP_ENV=production (or the Spring prod/production profile) so startup guards actually run.
+- Set JWT_ACCESS_MINUTES=15 (or another explicitly approved value no greater than 60); do not rely on the development default.
+- Use a dedicated non-superuser PostgreSQL runtime role with no BYPASSRLS and least-privilege grants. Keep migration ownership separate where the host supports it.
+- Configure trusted proxy IPs only when the immediate peer is a controlled proxy that overwrites/normalizes X-Forwarded-For.
+- Verify the ClamAV service is private, reachable and healthy; production uploads must fail closed if scanning is unavailable.
+- Verify HTTPS/HSTS, CSP and other browser security headers at the actual hosting edge. Do not assume Next.js runtime headers are applied by static hosting.
+- Keep browser refresh-token localStorage migration, privileged TOTP parity, hash-linked audit evidence and shared SaaS isolation as release blockers until completed.
+
+- PR #133 merged: CI integration coverage verifies V67 and V68 are installed together and recorded as successful. Production still requires deployment-side grants and behavior verification.
