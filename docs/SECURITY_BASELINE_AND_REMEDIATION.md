@@ -11,11 +11,11 @@ The highest-risk architectural gap remains **shared SaaS tenant data-plane isola
 
 The highest-risk operational gaps found in this source review are:
 1. Authentication rate limiting previously trusted arbitrary `X-Forwarded-For` values and did not cover OTP registration/email OTP endpoints. The fix and negative tests are in PR #101; see CI status before considering it complete.
-2. The rate limiter is process-local. It does not enforce a consistent quota across multiple backend replicas.
-3. Profile and event image uploads validate size, MIME/signature and storage boundaries, but no antivirus/malware scanning or image re-encoding is present.
-4. CI has unit/integration/contract and selected security regression jobs, but this review did not find a complete dependency vulnerability, secret scanning, or SAST/code-scanning gate.
+2. The rate limiter remains process-local. It does not enforce a consistent quota across multiple backend replicas.
+3. Profile and event uploads now call a ClamAV INSTREAM scanner before persistence (PR #102); production upload paths fail closed with 503 when scanning is disabled or unavailable. Image decode/re-encode remains a separate hardening item.
+4. PR #103 adds CodeQL, Gitleaks, production npm audit and Dependabot automation. The full web development-tool dependency inventory still reports advisories; Maven full transitive scanning and repository-level dependency graph/secret-scanning settings remain open.
 5. Tenant context/membership authorization is not equivalent to tenant-owned database rows, composite foreign keys, PostgreSQL RLS, or tenant-aware asynchronous work.
-6. Audit location/device/session fields are not proof of the physical client location or device identity. Client-supplied coordinates must be treated as untrusted metadata.
+6. Web refresh tokens are currently stored in localStorage, which leaves them accessible to same-origin JavaScript and therefore exposed if an XSS flaw occurs. Mobile native uses Expo SecureStore. Audit location/device/session fields are not proof of physical client location or device identity.
 
 ## BuildPro comparison
 
@@ -26,10 +26,10 @@ BuildPro is the implementation reference, not a claim that the two applications 
 | Password hashing and JWT auth | Authentication implementation commit `6ee4381`; password hashing, access tokens and JWT filter | Present: BCrypt strength 12, HS256 JWT, issuer validation and production secret checks | Keep; continue negative tests for expired/invalid tokens and account state |
 | Refresh-token lifecycle | BuildPro auth implementation included persisted refresh tokens, rotation, logout/revocation | Present: opaque random refresh tokens are SHA-256 hashed at rest; refresh revokes old token and issues a new one; logout revokes | Keep; add replay/concurrent-refresh tests and verify family-wide reuse revocation policy |
 | Role authorization | BuildPro role authorization was implemented alongside workflow features | Present: method security plus tenant membership role replacement; platform SUPER_ADMIN remains distinct | Continue endpoint-by-endpoint authorization matrix and hostile tenant tests |
-| Authentication abuse controls | BuildPro had authentication rate-limit negative tests in the verified security suite | PlayNexa has an in-process filter; PR #101 fixes forwarded-IP trust and broadens coverage to auth/OTP/password routes | Merge only after green CI; later move quotas to shared infrastructure for multi-replica deployments |
+| Authentication abuse controls | BuildPro had authentication rate-limit negative tests in the verified security suite | Present: PR #101 merged; forwarded-IP trust is restricted to explicitly configured proxies and auth/OTP/recovery endpoints are covered by negative tests | Move quotas to shared infrastructure for multi-replica deployments |
 | Payment idempotency/replay | BuildPro PR #15 added payment idempotency/replay protection | Present: user-scoped idempotency keys and payload mismatch conflict; signed webhook checked before deduplication | Continue concurrent duplicate and provider failure tests |
 | Webhook authenticity | BuildPro's payment workflow used replay protection | Present: Razorpay webhook signature is verified before event ID deduplication; amount/currency checks guard capture | Continue invalid-signature, duplicate-event and reconciliation tests |
-| Malware scanning for uploads | BuildPro security commit `baacbf1` added a simulated ClamAV INSTREAM request test before the response | **Gap:** PlayNexa validates image signatures and size but does not scan uploaded bytes with ClamAV | Add scanner integration and fail closed for production uploads before declaring parity |
+| Malware scanning for uploads | BuildPro security commit `baacbf1` added a simulated ClamAV INSTREAM request test before the response | Present: PR #102 merged; PlayNexa streams bounded chunks to ClamAV before profile/event image persistence, rejects infected bytes and fails closed on scanner outage | Provision and verify the private ClamAV service in every production environment; add image decode/re-encode |
 | Audit/event evidence | BuildPro requirement: timestamp, user, role, action/entity IDs, device/session when available and location status without inventing coordinates | PlayNexa has API audit events, actor, request path/status, correlation ID, User-Agent and optional client location headers | Verify retention/access; add explicit device/session identifiers where available; label coordinates as client-reported |
 | CI quality/security | BuildPro uses negative tests and a configured JaCoCo gate; latest reported baseline was 174 tests, 0 failures, ~34% instructions/~33% branches | PlayNexa has backend JaCoCo, backend/web/mobile/platform tests and targeted security tests | Add dependency, secret and SAST gates; do not treat test count as coverage |
 
@@ -57,9 +57,10 @@ BuildPro is the implementation reference, not a claim that the two applications 
 - Refund, recurring billing and provider-failure tests exist; continue expanding concurrent/idempotency and failure-recovery tests.
 
 ### Uploads and content
-- Profile image uploads enforce a 5 MB limit, supported image media types and file signatures, then store bytes in PostgreSQL.
-- Event image uploads enforce a 2 MB limit and supported image signatures; responses set `X-Content-Type-Options: nosniff`.
-- **Not complete:** no antivirus/malware scanner or image decoder/re-encoder is currently wired into these upload paths. Signature checks alone do not establish that content is benign or structurally safe.
+- Profile image uploads enforce a 5 MB limit, supported image media types and file signatures, then invoke ClamAV INSTREAM before storing bytes in PostgreSQL.
+- Event image uploads enforce a 2 MB limit and supported image signatures, invoke ClamAV before persistence and set `X-Content-Type-Options: nosniff` on media responses.
+- In production, scanning disabled, scanner misconfiguration, timeout or scanner outage returns 503 and the upload is not persisted. Configure `APP_SECURITY_UPLOAD_MALWARE_SCAN_ENABLED=true`, `CLAMAV_HOST` and `CLAMAV_PORT` on the private service network.
+- In local development, scanning is opt-in; production profiles fail closed. Signature validation and antivirus scanning do not replace image decoding/re-encoding, which remains open.
 
 ### Audit and privacy
 - API mutation and error outcomes are recorded with actor ID when authenticated, request method/path, status, correlation ID, client socket address, User-Agent and optional location status/coordinates.
@@ -69,8 +70,10 @@ BuildPro is the implementation reference, not a claim that the two applications 
 ### Runtime and CI
 - Backend Docker runtime uses a dedicated non-root `spring` user.
 - Backend CI runs Maven verify with PostgreSQL integration tests and JaCoCo reporting; platform, web and mobile contract jobs are separate.
-- Web/mobile contract counts are not app-source coverage. No browser/device UAT or complete frontend/mobile source coverage claim is made here.
-- **Not evidenced in the current workflow inventory:** automated dependency vulnerability scanning across all ecosystems, secret scanning, and SAST/code scanning. Add and validate these gates.
+- PR #103 introduces CodeQL Java and JavaScript/TypeScript analysis, Gitleaks full-history scanning, production npm audit gates, a report-only full npm dependency inventory and weekly Dependabot updates. Treat these as complete only after the PR's exact head SHA is green.
+- The repository's dependency graph was not available to the Dependency Review action. Enable dependency graph/Dependabot alerts and secret scanning/push protection in repository settings, then verify those settings separately.
+- Maven transitive dependency vulnerability scanning is still open. Web/mobile contract counts are not app-source coverage. No browser/device UAT or complete frontend/mobile source coverage claim is made here.
+- Web refresh tokens are currently in localStorage; move web sessions to HttpOnly Secure SameSite cookies or a server-side BFF, with CSRF/origin protections, before a stronger XSS/session-security claim.
 
 ## Remediation register
 
@@ -79,8 +82,9 @@ BuildPro is the implementation reference, not a claim that the two applications 
 | P0 | Shared SaaS data isolation | Tenant-owned schema, tenant IDs, composite FKs/unique constraints, FORCE RLS, non-superuser DB role, transaction-local tenant context, async/cache/storage/webhook scope, hostile cross-tenant tests | Open; shared mode blocked |
 | P1 | Auth rate-limit spoofing and OTP coverage | Trust XFF only behind explicit trusted proxy; cover login, refresh, registration, SMS/email OTP and recovery; 429 + Retry-After | PR #101; CI pending |
 | P1 | Distributed auth quotas | Shared Redis/database/edge limiter with atomic fixed/sliding window, fail-closed policy and abuse telemetry | Open; process-local limiter is not distributed |
-| P1 | Upload malware and content sanitization | ClamAV INSTREAM or equivalent scanner, bounded stream, timeout, fail closed on scanner unavailable, infected-file rejection, image decode/re-encode | Open |
-| P1 | Dependency, secret and SAST scanning | PR dependency review, scheduled full dependency scan, secret scanning, Java/JS SAST; actionable severity policy and documented suppressions | Open |
+| P1 | Upload malware and content sanitization | ClamAV INSTREAM or equivalent scanner, bounded stream, timeout, fail closed on scanner unavailable, infected-file rejection, image decode/re-encode | ClamAV integration merged (#102); production service provisioning and image re-encoding open |
+| P1 | Web refresh-token exposure | Replace localStorage refresh-token storage with HttpOnly Secure SameSite cookie or server-side BFF; add CSRF/origin checks and session regression tests | Open; mobile native uses SecureStore |
+| P1 | Dependency, secret and SAST scanning | PR dependency review, scheduled full dependency scan, secret scanning, Java/JS SAST; actionable severity policy and documented suppressions | PR #103 adds CodeQL, Gitleaks, production npm audit and Dependabot; verify green results; full web dev-tool advisories, Maven scanning and GitHub repository settings remain open |
 | P1 | Refresh replay policy | Concurrent refresh/reuse tests; consider token-family revocation and user session revocation policy | Partial |
 | P1 | Tenant authorization coverage | Route inventory and role matrix with negative tests for every privileged endpoint and tenant | Partial |
 | P2 | Audit device/session evidence | Record trusted session/device identifiers when available; clearly mark client-reported location; retention and access policy | Partial |
