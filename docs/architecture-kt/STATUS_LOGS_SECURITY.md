@@ -79,3 +79,6 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 - Web refresh-token storage in localStorage remains an XSS exposure; use an HttpOnly Secure SameSite cookie/BFF with CSRF/origin controls. Native mobile uses Expo SecureStore.
 - Full web build-tool dependency advisories, Maven transitive dependency scanning, repository-level dependency graph/secret scanning settings, image re-encoding, distributed auth throttling and shared SaaS RLS remain open.
 - Updated control inventory: [Security baseline and remediation register](../SECURITY_BASELINE_AND_REMEDIATION.md).
+
+
+- PR #104 merged: booking address-proof documents are scanned before any prior pending submission is superseded or new document bytes are stored. Address-proof, profile-photo and event-image POST routes now have a stricter ten-per-minute per-IP quota. This is still a per-process quota, not a distributed limit.
