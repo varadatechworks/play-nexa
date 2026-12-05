@@ -2,17 +2,25 @@ package com.jnapanam.sportszone.security;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 class AuthRateLimitFilterTest {
+    private static AuthRateLimitFilter filter(int limit, String trustedProxies) {
+        Map<String, Integer> counters = new HashMap<>();
+        RateLimitCounterStore store = key -> counters.merge(key, 1, Integer::sum);
+        return new AuthRateLimitFilter(store, limit, trustedProxies);
+    }
+
     @Test
     void clientCannotRotateForwardedForHeaderToBypassOtpRateLimit() throws Exception {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(5, "");
+        AuthRateLimitFilter filter = filter(5, "");
         for (int i = 0; i < 5; i++) {
             MockHttpServletRequest request = request("POST", "/api/v1/auth/otp/registration/request", "198.51.100.10");
             request.addHeader("X-Forwarded-For", "203.0.113." + (i + 1));
@@ -29,7 +37,7 @@ class AuthRateLimitFilterTest {
 
     @Test
     void trustedProxyUsesRightmostNonTrustedForwardedAddress() throws Exception {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(5, "10.0.0.10, 10.0.0.11");
+        AuthRateLimitFilter filter = filter(5, "10.0.0.10, 10.0.0.11");
         for (int i = 0; i < 5; i++) {
             MockHttpServletRequest request = request("POST", "/api/v1/auth/login", "10.0.0.10");
             request.addHeader("X-Forwarded-For", "192.0.2." + (i + 1) + ", 198.51.100.7, 10.0.0.11");
@@ -42,7 +50,7 @@ class AuthRateLimitFilterTest {
 
     @Test
     void malformedForwardedChainFallsBackToImmediatePeer() throws Exception {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(5, "10.0.0.10");
+        AuthRateLimitFilter filter = filter(5, "10.0.0.10");
         for (int i = 0; i < 5; i++) {
             MockHttpServletRequest request = request("POST", "/api/v1/auth/refresh", "10.0.0.10");
             request.addHeader("X-Forwarded-For", "attacker.invalid");
@@ -55,7 +63,7 @@ class AuthRateLimitFilterTest {
 
     @Test
     void rateLimitCoversEmailOtpAndPasswordRecoveryEndpoints() throws Exception {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(5, "");
+        AuthRateLimitFilter filter = filter(5, "");
         for (int i = 0; i < 5; i++) {
             assertEquals(200, invoke(filter, request("POST",
                     "/api/v1/auth/otp/registration/email/request", "192.0.2.20")).getStatus());
@@ -66,27 +74,14 @@ class AuthRateLimitFilterTest {
 
     @Test
     void doesNotRateLimitSafeReadsOrUnrelatedApiEndpoints() throws Exception {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(5, "");
+        AuthRateLimitFilter filter = filter(5, "");
         assertEquals(200, invoke(filter, request("GET", "/api/v1/auth/login", "192.0.2.30")).getStatus());
         assertEquals(200, invoke(filter, request("POST", "/api/v1/public/venues", "192.0.2.30")).getStatus());
     }
 
-    private static MockHttpServletRequest request(String method, String path, String remoteAddress) {
-        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
-        request.setRemoteAddr(remoteAddress);
-        return request;
-    }
-
-    private static MockHttpServletResponse invoke(AuthRateLimitFilter filter,
-            MockHttpServletRequest request) throws IOException, jakarta.servlet.ServletException {
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        filter.doFilter(request, response, new MockFilterChain());
-        return response;
-    }
-
     @Test
     void sensitiveDocumentAndImageUploadsUseStricterTenPerMinuteLimit() throws Exception {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(60, "");
+        AuthRateLimitFilter filter = filter(60, "");
         String[] paths = {
             "/api/v1/profile/address-proof",
             "/api/v1/profile/photo",
@@ -100,5 +95,34 @@ class AuthRateLimitFilterTest {
             assertEquals(429, blocked.getStatus(), path);
             assertNotNull(blocked.getHeader("Retry-After"));
         }
+    }
+
+    @Test
+    void failsClosedWhenSharedRateLimitStoreIsUnavailable() throws Exception {
+        RateLimitCounterStore unavailable = key -> {
+            throw new IllegalStateException("database unavailable");
+        };
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(unavailable, 60, "");
+
+        MockHttpServletResponse response = invoke(filter,
+                request("POST", "/api/v1/auth/login", "198.51.100.60"));
+
+        assertEquals(503, response.getStatus());
+        assertEquals("no-store", response.getHeader("Cache-Control"));
+        assertEquals("30", response.getHeader("Retry-After"));
+        assertTrue(response.getContentAsString().contains("Security protection"));
+    }
+
+    private static MockHttpServletRequest request(String method, String path, String remoteAddress) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        request.setRemoteAddr(remoteAddress);
+        return request;
+    }
+
+    private static MockHttpServletResponse invoke(AuthRateLimitFilter filter,
+            MockHttpServletRequest request) throws IOException, ServletException {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, new MockFilterChain());
+        return response;
     }
 }
