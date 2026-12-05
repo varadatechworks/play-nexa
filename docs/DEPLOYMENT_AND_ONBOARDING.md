@@ -90,3 +90,6 @@ Profile-photo and event-image uploads now invoke the ClamAV INSTREAM scanner bef
 Keep ClamAV reachable only from the backend network. Do not expose the daemon port publicly. The backend sends bounded 64 KiB INSTREAM chunks and rejects infected content with 422. If the scanner is disabled, misconfigured, times out or is unavailable, production upload requests return 503 and no file is persisted. Local development may leave scanning disabled; this is not a production setting.
 
 Before enabling profile/event image uploads in production, run a clean-file, EICAR test-file (in an isolated test environment only), timeout and scanner-outage UAT. Confirm the production scanner is reachable from every backend replica.
+
+
+The ClamAV scanner is applied to all backend multipart upload endpoints: profile photos, event images and booking address proofs (DL/Voter ID/Passport). Address proofs are scanned before any previous pending review is superseded. The three upload POST endpoints have a stricter ten-per-minute per-IP quota; use edge/shared throttling for multi-replica enforcement.
