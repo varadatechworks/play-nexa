@@ -1,29 +1,21 @@
 package com.jnapanam.sportszone.security;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
+import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataAccessResourceFailureException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 class AuthRateLimitFilterTest {
     private static AuthRateLimitFilter filter(int limit, String trustedProxies) {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
         Map<String, Integer> counters = new HashMap<>();
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenAnswer(invocation -> {
-            Object[] args = invocation.getArgument(2);
-            String key = (String) args[0];
-            return counters.merge(key, 1, Integer::sum);
-        });
-        return new AuthRateLimitFilter(jdbc, limit, trustedProxies);
+        RateLimitCounterStore store = key -> counters.merge(key, 1, Integer::sum);
+        return new AuthRateLimitFilter(store, limit, trustedProxies);
     }
 
     @Test
@@ -107,10 +99,10 @@ class AuthRateLimitFilterTest {
 
     @Test
     void failsClosedWhenSharedRateLimitStoreIsUnavailable() throws Exception {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class)))
-                .thenThrow(new DataAccessResourceFailureException("database unavailable"));
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(jdbc, 60, "");
+        RateLimitCounterStore unavailable = key -> {
+            throw new IllegalStateException("database unavailable");
+        };
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(unavailable, 60, "");
 
         MockHttpServletResponse response = invoke(filter,
                 request("POST", "/api/v1/auth/login", "198.51.100.60"));
@@ -128,7 +120,7 @@ class AuthRateLimitFilterTest {
     }
 
     private static MockHttpServletResponse invoke(AuthRateLimitFilter filter,
-            MockHttpServletRequest request) throws IOException, jakarta.servlet.ServletException {
+            MockHttpServletRequest request) throws IOException, ServletException {
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter.doFilter(request, response, new MockFilterChain());
         return response;
