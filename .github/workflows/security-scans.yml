@@ -126,6 +126,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  osv-dependency-scan:
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
+    with:
+      scan-args: |-
+        --recursive
+        ./
+      fail-on-vuln: false
+      upload-sarif: true
+    permissions:
+      contents: read
+      security-events: write
+
   codeql-java:
     runs-on: ubuntu-latest
     timeout-minutes: 25
