@@ -85,3 +85,11 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 
 
 - PR #105 merged: production startup now queries the effective PostgreSQL role and fails closed if it is superuser, has BYPASSRLS or its privilege attributes cannot be verified. Provision a dedicated non-superuser runtime role with no BYPASSRLS and only required table/sequence grants. This is a prerequisite, not a certification of tenant isolation.
+
+
+## First recursive OSV scan — 2026-12-05
+
+- PR #103 OSV scan completed and reported 65 advisory records: 18 backend findings across Jackson 2/Jackson 3/Tomcat and 47 web lockfile findings across Undici, ws, Vite, sharp, image-size, esbuild and Satori. These are advisory records, not 65 distinct root-cause packages.
+- Backend dependency fix is tracked in PR #106: Spring Boot 4.1.2, Jackson BOM 2.21.7/3.1.7 and Tomcat 11.0.29. Verify OSV and Maven dependency tree after the update.
+- Web production npm audit is green; mobile full dependency inventory is clean. Web build-tool advisories remain and require a separate tested upgrade of the Vite/Cloudflare/Vinext toolchain and affected transitive packages.
+- OSV is currently report-only; do not call the Maven dependency baseline clean until the backend fix and post-fix scan are green.
