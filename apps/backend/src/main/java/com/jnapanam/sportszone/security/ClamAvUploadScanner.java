@@ -62,7 +62,8 @@ public class ClamAvUploadScanner {
             socket.connect(new InetSocketAddress(host, port), timeoutMillis);
             socket.setSoTimeout(timeoutMillis);
             DataOutputStream output = new DataOutputStream(socket.getOutputStream());
-            output.write("zINSTREAM\\0".getBytes(StandardCharsets.US_ASCII));
+            output.write("zINSTREAM".getBytes(StandardCharsets.US_ASCII));
+            output.writeByte(0);
             int offset = 0;
             while (offset < bytes.length) {
                 int length = Math.min(CHUNK_BYTES, bytes.length - offset);
