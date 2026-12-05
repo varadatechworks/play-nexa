@@ -109,20 +109,36 @@ jobs:
       - name: Scan repository history for exposed secrets
         run: "$HOME/go/bin/gitleaks detect --source . --redact --exit-code 1"
 
-  codeql:
+  codeql-java:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Initialize CodeQL
+      - name: Initialize CodeQL for Java
         uses: github/codeql-action/init@v3
         with:
-          languages: java-kotlin,javascript-typescript
+          languages: java-kotlin
           build-mode: manual
           queries: security-extended
       - name: Build Java backend for analysis
         run: mvn -B -f apps/backend/pom.xml -DskipTests package
-      - name: Perform CodeQL analysis
+      - name: Perform Java CodeQL analysis
         uses: github/codeql-action/analyze@v3
         with:
-          category: '/language:java-kotlin,javascript-typescript'
+          category: '/language:java-kotlin'
+
+  codeql-javascript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL for JavaScript and TypeScript
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+      - name: Perform JavaScript and TypeScript CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: '/language:javascript-typescript'
