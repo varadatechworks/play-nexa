@@ -43,3 +43,9 @@ With tenant context enabled, an active OWNER/ADMIN can list, add by email, updat
 
 
 - `GET /api/v1/tenant-memberships/me` is a self-only endpoint used to derive the current tenant role for UI navigation. It may auto-enroll an active global CUSTOMER as a tenant CUSTOMER; it never auto-enrolls privileged roles. INVITED users can still load their own profile and accept their invitation, but no other protected API access is granted until membership is ACTIVE.
+
+
+### Database runtime role least-privilege gate
+
+- Production startup guard checks the effective PostgreSQL current_user and rejects rolsuper=true or rolbypassrls=true; inability to verify is fail-closed (PR #105).
+- Shared SaaS still requires separate tenant-owned rows, tenant-keyed composite foreign keys/unique constraints, ENABLE+FORCE RLS, transaction-local app.tenant_id, and hostile cross-tenant tests across synchronous and asynchronous flows. The runtime-role guard is necessary but not sufficient.
