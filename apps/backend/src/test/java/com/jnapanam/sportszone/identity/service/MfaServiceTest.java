@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -167,5 +168,60 @@ class MfaServiceTest {
         User customer = new User("Customer", "customer@example.com", null, "hash", customerRole);
         assertDoesNotThrow(() -> service.verifyOrChallenge(customer, ""));
         verifyNoInteractions(jdbc, mail);
+    }
+
+    @Test
+    void fifthInvalidCodeLocksPrivilegedMfaForFifteenMinutes() {
+        AtomicInteger attempts = new AtomicInteger();
+        when(jdbc.queryForList(anyString(), eq(admin.getId()))).thenAnswer(invocation -> List.of(
+                Map.of("enabled", true, "challenge_hash", "otp-hash",
+                        "challenge_expires_at", Timestamp.from(Instant.now().plusSeconds(300)),
+                        "failed_attempts", attempts.get(),
+                        "updated_at", Timestamp.from(Instant.now().minusSeconds(90)))));
+        when(jdbc.update(startsWith("update privileged_mfa set failed_attempts="), anyInt(), eq(admin.getId())))
+                .thenAnswer(invocation -> {
+                    attempts.set(invocation.getArgument(1));
+                    return 1;
+                });
+
+        for (int i = 0; i < 4; i++) {
+            assertThrows(UnauthorizedException.class, () -> service.verifyOrChallenge(admin, "000000"));
+        }
+        var locked = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.verifyOrChallenge(admin, "000000"));
+        assertEquals(429, locked.getStatusCode().value());
+        verify(jdbc).update(startsWith("update privileged_mfa set challenge_hash=null,challenge_expires_at=null,failed_attempts=0,locked_until="),
+                any(Timestamp.class), eq(admin.getId()));
+        verifyNoInteractions(mail);
+    }
+
+    @Test
+    void activeMfaChallengeCannotBeResentBeforeCooldownExpires() {
+        when(jdbc.queryForList(anyString(), eq(admin.getId()))).thenReturn(List.of(
+                Map.of("enabled", true, "challenge_hash", "otp-hash",
+                        "challenge_expires_at", Timestamp.from(Instant.now().plusSeconds(300)),
+                        "failed_attempts", 0,
+                        "updated_at", Timestamp.from(Instant.now().minusSeconds(30)))));
+
+        assertThrows(MfaChallengeRequiredException.class, () -> service.verifyOrChallenge(admin, ""));
+
+        verifyNoInteractions(mail);
+        verify(jdbc, never()).update(startsWith("update privileged_mfa set challenge_hash=?"),
+                any(), any(), any());
+    }
+
+    @Test
+    void activeMfaLockoutRejectsNewChallengesUntilCooldownEnds() {
+        when(jdbc.queryForList(anyString(), eq(admin.getId()))).thenReturn(List.of(
+                Map.of("enabled", true, "challenge_hash", "otp-hash",
+                        "challenge_expires_at", Timestamp.from(Instant.now().plusSeconds(300)),
+                        "failed_attempts", 0,
+                        "locked_until", Timestamp.from(Instant.now().plusSeconds(300)))));
+
+        var locked = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.verifyOrChallenge(admin, ""));
+
+        assertEquals(429, locked.getStatusCode().value());
+        verifyNoInteractions(mail);
     }
 }
