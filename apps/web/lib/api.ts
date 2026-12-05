@@ -6,10 +6,9 @@ const configuredApiUrl=(process.env.NEXT_PUBLIC_API_URL||"").trim();
 export const API_BASE_URL = (configuredApiUrl ||
   (process.env.NODE_ENV==="production" ? "" : "http://localhost:8080")).replace(/\/$/, "");
 
-export type TokenResponse = { tokenType: string; accessToken: string; accessTokenExpiresAt: string; refreshToken: string };
+export type TokenResponse = { tokenType: string; accessToken: string; accessTokenExpiresAt: string; refreshToken?: string | null };
 export type User = { id: string; fullName: string; displayName?: string; profilePhotoUrl?: string; email: string; mobile?: string; addressLine?: string; city?: string; state?: string; postalCode?: string; status: string; roles: string[]; requiresUpfrontPayment: boolean };
 
-const REFRESH_KEY = "playnexa.refresh-token";
 let accessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 const SESSION_EXPIRED_EVENT = "playnexa:session-expired";
@@ -73,20 +72,17 @@ async function apiResponseError(response: Response,path:string):Promise<ApiError
 function saveTokens(tokens: TokenResponse) {
   accessToken = tokens.accessToken;
   sessionExpiryPublished = false;
-  if (typeof window !== "undefined") localStorage.setItem(REFRESH_KEY, tokens.refreshToken);
+  // Browser refresh credentials live only in the HttpOnly API cookie. Never persist them in JS storage.
 }
 
 export function clearSession() {
   accessToken = null;
-  if (typeof window !== "undefined") localStorage.removeItem(REFRESH_KEY);
 }
 
 async function refreshAccess(): Promise<string | null> {
   if (typeof window === "undefined") return null;
-  const refreshToken = localStorage.getItem(REFRESH_KEY);
-  if (!refreshToken) return null;
-  if (!refreshPromise) refreshPromise = fetchSafe(`${API_BASE_URL}/api/v1/auth/refresh`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken }),
+  if (!refreshPromise) refreshPromise = fetchSafe(`${API_BASE_URL}/api/v1/auth/web/refresh`, {
+    method: "POST", credentials: "include",
   }).then(async response => {
     if (response.status === 401 || response.status === 403) { expireSession(); return null; }
     if (!response.ok) throw new ApiError(response.status, "Sign-in service temporarily unavailable. Please retry.");
@@ -120,7 +116,8 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   if (!headers.has("Content-Type") && init.body && !multipart) headers.set("Content-Type", "application/json");
   // Public auth endpoints must never send stale JWTs. Spring's bearer filter
   // validates a supplied token even when the endpoint itself is permitAll().
-  const publicAuthPath = ["/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/logout"].includes(path)
+  const webSessionPath = path.startsWith("/api/v1/auth/web/");
+  const publicAuthPath = webSessionPath || ["/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/logout"].includes(path)
     || path.startsWith("/api/v1/auth/otp/") || path.startsWith("/api/v1/auth/password/");
   if (publicAuthPath) {
     headers.delete("Authorization");
@@ -128,12 +125,12 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
   await attachEventLocation(headers, init.method || "GET");
-  let response = await fetchSafe(`${API_BASE_URL}${path}`, { ...init, headers });
+  let response = await fetchSafe(`${API_BASE_URL}${path}`, { ...init, headers, ...(webSessionPath ? { credentials: "include" as RequestCredentials } : {}) });
   if (response.status === 401 && retry && !publicAuthPath) {
     const renewed = await refreshAccess();
     if (renewed) {
       headers.set("Authorization", `Bearer ${renewed}`);
-      response = await fetchSafe(`${API_BASE_URL}${path}`, { ...init, headers });
+      response = await fetchSafe(`${API_BASE_URL}${path}`, { ...init, headers, ...(webSessionPath ? { credentials: "include" as RequestCredentials } : {}) });
     }
   }
   // A 403 is a permissions issue; only a 401 after attempted refresh expires login.
@@ -190,18 +187,18 @@ async function currentUserProfile(): Promise<User> {
 }
 
 export async function login(email: string, password: string, mfaCode?: string) {
-  const tokens = await api<TokenResponse>("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password, mfaCode }) }, false);
+  const tokens = await api<TokenResponse>("/api/v1/auth/web/login", { method: "POST", body: JSON.stringify({ email, password, mfaCode }) }, false);
   saveTokens(tokens); return currentUserProfile();
 }
 
 export async function requestEmailRegistrationOtp(email:string){return api<void>("/api/v1/auth/otp/registration/email/request",{method:"POST",body:JSON.stringify({email})},false);}
 export async function registerWithEmailOtp(payload:{fullName:string;email:string;mobile:string;password:string;otp:string}){
- const tokens=await api<TokenResponse>("/api/v1/auth/otp/registration/email/verify",{method:"POST",body:JSON.stringify(payload)},false);
+ const tokens=await api<TokenResponse>("/api/v1/auth/web/registration/email/verify",{method:"POST",body:JSON.stringify(payload)},false);
  saveTokens(tokens);return currentUserProfile();
 }
 export async function requestRegistrationOtp(mobile:string){return api<void>("/api/v1/auth/otp/registration/request",{method:"POST",body:JSON.stringify({mobile})},false);}
 export async function register(payload: { fullName: string; email: string; mobile: string; password: string; otp:string }) {
-  const tokens = await api<TokenResponse>("/api/v1/auth/otp/registration/verify", { method: "POST", body: JSON.stringify(payload) }, false);
+  const tokens = await api<TokenResponse>("/api/v1/auth/web/registration/sms/verify", { method: "POST", body: JSON.stringify(payload) }, false);
   saveTokens(tokens); return currentUserProfile();
 }
 
@@ -209,8 +206,7 @@ export async function loadCurrentUserProfile() { return currentUserProfile(); }
 
 export async function restoreSession() { return (await refreshAccess()) ? currentUserProfile() : null; }
 export async function logout() {
-  const refreshToken = typeof window === "undefined" ? null : localStorage.getItem(REFRESH_KEY);
-  if (refreshToken) await api<void>("/api/v1/auth/logout", { method: "POST", body: JSON.stringify({ refreshToken }) }).catch(() => undefined);
+  await api<void>("/api/v1/auth/web/logout", { method: "POST" }).catch(() => undefined);
   clearSession();
 }
 
