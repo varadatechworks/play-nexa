@@ -158,3 +158,4 @@ This review compares PlayNexa against the BuildPro security patterns previously 
 5. Complete role-based web/mobile UAT, Android device testing and external penetration testing.
 
 A source review and green CI do not prove production configuration or constitute a penetration test. Do not convert these controls into a single unverified percentage.
+- **PR #132 — baseline web response headers.** Adds nosniff, frame denial, strict-origin referrer policy, permissions policy and HSTS to Next.js hosting and Cloudflare Pages static headers, with contract tests. CSP is deliberately deferred until third-party scripts, payment flows and image/API origins are inventoried; use a nonce-based policy rather than an unsafe-inline policy.
