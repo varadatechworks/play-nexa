@@ -81,7 +81,6 @@ jobs:
   npm-audit-full-inventory:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -93,6 +92,7 @@ jobs:
           node-version: '22'
       - name: Report all locked dependency advisories (including build tooling)
         working-directory: ${{ matrix.directory }}
+        continue-on-error: true
         run: npm audit --audit-level=high
 
   secret-scan:
