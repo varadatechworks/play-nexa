@@ -117,3 +117,8 @@ For production:
 - Keep browser refresh-token localStorage migration, privileged TOTP parity, hash-linked audit evidence and shared SaaS isolation as release blockers until completed.
 
 - PR #133 merged: CI integration coverage verifies V67 and V68 are installed together and recorded as successful. Production still requires deployment-side grants and behavior verification.
+
+
+## Privileged MFA rollout — V69
+
+PR #134 merged Flyway V69. Apply it after V68. The migration adds failed-attempt and lockout fields to privileged_mfa. Privileged MFA now permits at most five invalid codes before a 15-minute lockout and enforces a 60-second resend cooldown. No new environment secret is required for this email-OTP control. TOTP authenticator parity remains a separate security requirement.
