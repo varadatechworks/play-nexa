@@ -62,3 +62,17 @@ Subscription/service pricing can differ based on hosting costs and support SLA, 
 `npm run demo` opens an arena-branded **booking sample**. The local simulation neither holds live slots nor captures payment. To work with real bookings, use and test the imported `apps/backend`, `apps/web` and `apps/mobile` applications with their own isolated test database and sandbox merchant.
 
 [Feature parity and release evidence checklist](PRODUCT_MODES_AND_FEATURE_PARITY.md).
+
+
+## Authentication rate-limit and reverse-proxy configuration
+
+The backend rate limiter uses the direct TCP peer address by default and ignores client-supplied `X-Forwarded-For`. When deployed behind a reverse proxy, configure only the exact trusted proxy peer addresses:
+
+- `APP_SECURITY_TRUSTED_PROXY_ADDRESSES=10.0.0.10,10.0.0.11` (example only; replace with actual ingress peer IPs)
+- `APP_SECURITY_AUTH_RATE_LIMIT_PER_MINUTE=60` (default)
+
+The proxy must remove any client-supplied forwarding chain and append the actual connecting client address. The application walks the chain from right to left and selects the first non-trusted hop. Never add public client ranges or arbitrary CIDRs to the trusted proxy list.
+
+The limiter is in-process and each replica maintains its own counters. Edge/shared rate limiting is required for consistent enforcement across horizontally scaled replicas. Do not present the per-process limiter as a distributed quota.
+
+For the complete control inventory and remaining release gates, see [Security baseline and remediation register](SECURITY_BASELINE_AND_REMEDIATION.md).

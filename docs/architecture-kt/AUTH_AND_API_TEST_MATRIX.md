@@ -73,3 +73,13 @@ cd ../mobile && npm ci && npx tsc --noEmit
 ```
 
 The Node regression source contracts verify no string-based MFA decision reappears. **These are not full rendered UI tests**; staging browser and device UAT plus real payment sandbox and a fresh PostgreSQL migration/restore remain required.
+
+
+### Authentication abuse and proxy-boundary regression tests
+
+- Rotate spoofed `X-Forwarded-For` values from one socket peer; the caller must remain in the same rate-limit bucket.
+- With a configured trusted ingress peer, verify the rightmost non-trusted address is selected and leftmost client-supplied values cannot change the bucket.
+- Malformed forwarded chains must fall back to the direct peer.
+- Exercise auth login, refresh, registration, SMS/email OTP request/verify, password recovery and authenticated password change routes; verify 429, `Retry-After` and `Cache-Control: no-store`.
+- Verify safe GET and unrelated public endpoints are not throttled by the auth filter.
+- Multi-replica rate-limit behavior is not covered by the in-process unit tests; verify edge/shared limiter policy in deployment UAT.
