@@ -73,7 +73,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Audit locked npm dependencies
+      - name: Enforce high/critical vulnerability gate for production dependencies
         working-directory: ${{ matrix.directory }}
         run: npm audit --omit=dev --audit-level=high
 
