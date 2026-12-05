@@ -93,3 +93,8 @@ Before enabling profile/event image uploads in production, run a clean-file, EIC
 
 
 The ClamAV scanner is applied to all backend multipart upload endpoints: profile photos, event images and booking address proofs (DL/Voter ID/Passport). Address proofs are scanned before any previous pending review is superseded. The three upload POST endpoints have a stricter ten-per-minute per-IP quota; use edge/shared throttling for multi-replica enforcement.
+
+
+## Production database runtime role
+
+Production startup verifies the current PostgreSQL role's rolsuper and rolbypassrls attributes. Use a dedicated runtime login role that is neither a superuser nor granted BYPASSRLS, and grant only the required table/sequence privileges. Do not use a database owner/admin role as the application runtime identity. Startup fails closed if the role is over-privileged or the role attributes cannot be queried. Migration ownership and runtime access should be separated where the hosting platform supports it.
