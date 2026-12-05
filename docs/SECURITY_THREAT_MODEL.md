@@ -100,4 +100,4 @@ No single percentage or test count certifies security readiness. Each control mu
 
 - PR #134 merged: privileged email MFA now locks the account for 15 minutes after five invalid codes, applies a 60-second resend cooldown, and serializes challenge verification with a row lock. This is account-scoped protection in addition to the shared IP/route limiter.
 - TOTP authenticator enrollment, AES-256-GCM secret protection, one-time recovery codes and TOTP replay prevention remain open; email OTP must not be described as full BuildPro MFA parity.
-- PR #135 is in flight: production startup verifies the V67 rate-limit table and the runtime role's SELECT/INSERT/UPDATE/DELETE grants; startup fails closed when the table or privileges are missing.
+- PR #135 has merged: production startup verifies the V67 rate-limit table and the runtime role's SELECT/INSERT/UPDATE/DELETE grants; startup fails closed when the table or privileges are missing.
