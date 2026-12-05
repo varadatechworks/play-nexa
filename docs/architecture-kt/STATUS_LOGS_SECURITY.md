@@ -82,3 +82,6 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 
 
 - PR #104 merged: booking address-proof documents are scanned before any prior pending submission is superseded or new document bytes are stored. Address-proof, profile-photo and event-image POST routes now have a stricter ten-per-minute per-IP quota. This is still a per-process quota, not a distributed limit.
+
+
+- PR #105 merged: production startup now queries the effective PostgreSQL role and fails closed if it is superuser, has BYPASSRLS or its privilege attributes cannot be verified. Provision a dedicated non-superuser runtime role with no BYPASSRLS and only required table/sequence grants. This is a prerequisite, not a certification of tenant isolation.
