@@ -3,6 +3,8 @@
 **Review date:** 2026-12-05  
 **Review type:** repository/source/configuration and regression-test review. This is not a penetration test, production configuration attestation, or independent compliance certification.
 
+See the companion [STRIDE threat model](SECURITY_THREAT_MODEL.md) for trust boundaries, protected assets, abuse scenarios and release blockers.
+
 ## Executive status
 
 PlayNexa already has meaningful security foundations: JWT issuer validation, password hashing, refresh-token hashing/rotation/revocation, privileged MFA, endpoint/method authorization, tenant-membership role scoping, a production configuration guard, payment idempotency, signed webhook verification, audit events, upload size/type checks, and a fail-closed shared-SaaS gate.
@@ -13,7 +15,7 @@ The highest-risk operational gaps found in this source review are:
 1. Authentication rate limiting previously trusted arbitrary `X-Forwarded-For` values and did not cover OTP registration/email OTP endpoints. The fix and negative tests are in PR #101; see CI status before considering it complete.
 2. The rate limiter remains process-local. It does not enforce a consistent quota across multiple backend replicas.
 3. All three MultipartFile upload paths—profile photos, event images and booking address proofs—now call a ClamAV INSTREAM scanner before persistence (PRs #102 and #104); production upload paths fail closed with 503 when scanning is disabled or unavailable. Sensitive uploads also have a stricter ten-per-minute per-IP quota. Image decode/re-encode remains a separate hardening item.
-4. PR #103 adds CodeQL, Gitleaks, production npm audit and Dependabot automation. The full web development-tool dependency inventory still reports advisories; Maven full transitive scanning and repository-level dependency graph/secret-scanning settings remain open.
+4. PR #103 adds CodeQL, Gitleaks, production npm audit and Dependabot automation. The full web development-tool dependency inventory still reports advisories; PR #103 adds a recursive OSV scan for npm and Maven (including Maven transitive dependencies); it is report-only until the first full scan is reviewed. Repository-level dependency graph/alerts and GitHub secret-scanning/push-protection settings still require owner verification.
 5. Tenant context/membership authorization is not equivalent to tenant-owned database rows, composite foreign keys, PostgreSQL RLS, or tenant-aware asynchronous work.
 6. Web refresh tokens are currently stored in localStorage, which leaves them accessible to same-origin JavaScript and therefore exposed if an XSS flaw occurs. Mobile native uses Expo SecureStore. Audit location/device/session fields are not proof of physical client location or device identity.
 
