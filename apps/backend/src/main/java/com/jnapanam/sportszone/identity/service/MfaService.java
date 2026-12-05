@@ -63,7 +63,7 @@ public class MfaService {
     public void verifyOrChallenge(User user, String code) {
         if (!required || !privileged(user)) return;
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "select enabled,challenge_hash,challenge_expires_at from privileged_mfa where user_id=?",
+                "select enabled,challenge_hash,challenge_expires_at from privileged_mfa where user_id=? for update",
                 user.getId());
         if (rows.isEmpty()) {
             jdbc.update("insert into privileged_mfa(id,user_id,enabled) values(?,?,true)",

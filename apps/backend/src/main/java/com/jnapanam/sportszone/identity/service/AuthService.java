@@ -32,7 +32,7 @@ public class AuthService {
         Role customer = roles.findByName(RoleName.CUSTOMER).orElseThrow(() -> new IllegalStateException("CUSTOMER role is missing"));
         User user = users.save(new User(request.fullName().trim(), email, mobile, passwordEncoder.encode(request.password()), customer));
         notifications.welcome(user.getId(), user.getFullName());
-        return issueTokens(user,deviceSignature,deviceName);
+        return issueTokens(user,deviceSignature,deviceName,java.util.UUID.randomUUID(),tokens.refreshFamilyExpiry());
     }
 
     public TokenResponse login(LoginRequest request) {
@@ -41,24 +41,49 @@ public class AuthService {
                 .orElseThrow(()->new UnauthorizedException("Invalid credentials"));
         authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(user.getEmail(),request.password()));
         mfa.verifyOrChallenge(user, request.mfaCode());
-        return issueTokens(user,request.deviceSignature(),request.deviceName());
+        return issueTokens(user,request.deviceSignature(),request.deviceName(),java.util.UUID.randomUUID(),tokens.refreshFamilyExpiry());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = UnauthorizedException.class)
     public TokenResponse refresh(RefreshRequest request) {
-        RefreshToken stored = refreshTokens.findByTokenHash(tokens.hash(request.refreshToken())).orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
-        if (!stored.isUsable() || !stored.getUser().isActive()) throw new UnauthorizedException("Refresh token expired or revoked");
-        if(stored.getDeviceSignatureHash()!=null){if(request.deviceSignature()==null||!stored.getDeviceSignatureHash().equals(tokens.hash(request.deviceSignature())))throw new UnauthorizedException("Device verification failed");}
+        RefreshToken stored = refreshTokens.findByTokenHashForUpdate(tokens.hash(request.refreshToken()))
+                .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
+
+        // Reuse of any rotated token is treated as session-family compromise. Revoke
+        // every active descendant; noRollbackFor is essential so this revocation commits.
+        if (stored.isRevoked()) {
+            refreshTokens.revokeActiveFamily(stored.getFamilyId());
+            throw new UnauthorizedException("Refresh token reuse detected; sign in again");
+        }
+        if (!stored.isUsable() || !stored.getUser().isActive()) {
+            refreshTokens.revokeActiveFamily(stored.getFamilyId());
+            throw new UnauthorizedException("Refresh token expired or account is inactive");
+        }
+        if (stored.getDeviceSignatureHash() != null
+                && (request.deviceSignature() == null
+                || !stored.getDeviceSignatureHash().equals(tokens.hash(request.deviceSignature())))) {
+            refreshTokens.revokeActiveFamily(stored.getFamilyId());
+            throw new UnauthorizedException("Device verification failed; sign in again");
+        }
+
         stored.revoke();
-        return issueTokens(stored.getUser(),request.deviceSignature(),stored.getDeviceName());
+        return issueTokens(stored.getUser(), request.deviceSignature(), stored.getDeviceName(),
+                stored.getFamilyId(), stored.getFamilyExpiresAt());
     }
 
     @Transactional
-    public void logout(RefreshRequest request) { refreshTokens.findByTokenHash(tokens.hash(request.refreshToken())).ifPresent(RefreshToken::revoke); }
+    public void logout(RefreshRequest request) {
+        refreshTokens.findByTokenHashForUpdate(tokens.hash(request.refreshToken()))
+                .ifPresent(stored -> refreshTokens.revokeActiveFamily(stored.getFamilyId()));
+    }
 
-    private TokenResponse issueTokens(User user,String deviceSignature,String deviceName) {
+    private TokenResponse issueTokens(User user, String deviceSignature, String deviceName,
+            java.util.UUID familyId, java.time.Instant familyExpiresAt) {
         String rawRefresh = tokens.newRefreshToken();
-        refreshTokens.save(new RefreshToken(user,tokens.hash(rawRefresh),tokens.refreshExpiry(),deviceSignature==null||deviceSignature.isBlank()?null:tokens.hash(deviceSignature),deviceName));
+        java.time.Instant refreshExpiry = tokens.refreshExpiry(familyExpiresAt);
+        refreshTokens.save(new RefreshToken(user, tokens.hash(rawRefresh), refreshExpiry,
+                deviceSignature == null || deviceSignature.isBlank() ? null : tokens.hash(deviceSignature),
+                deviceName, familyId, familyExpiresAt));
         return tokens.response(tokens.createAccessToken(user), rawRefresh);
     }
 }

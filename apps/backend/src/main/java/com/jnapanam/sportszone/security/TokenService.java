@@ -52,6 +52,18 @@ public class TokenService {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
         catch (Exception ex) { throw new IllegalStateException("Cannot hash token", ex); }
     }
+    /** Absolute lifetime bounds a refresh-token family even when tokens are rotated. */
+    public Instant refreshFamilyExpiry() {
+        return Instant.now().plus(properties.refreshTokenDays(), ChronoUnit.DAYS);
+    }
+
+    /** Sliding inactivity window: 14 days, never later than the family's absolute expiry. */
+    public Instant refreshExpiry(Instant familyExpiresAt) {
+        Instant idleExpiry = Instant.now().plus(14, ChronoUnit.DAYS);
+        return idleExpiry.isBefore(familyExpiresAt) ? idleExpiry : familyExpiresAt;
+    }
+
+    /** Retained for existing callers and fixtures; new session issuance uses family-bounded expiry. */
     public Instant refreshExpiry() { return Instant.now().plus(properties.refreshTokenDays(), ChronoUnit.DAYS); }
     public TokenResponse response(AccessToken access, String refresh) { return new TokenResponse("Bearer", access.value(), access.expiresAt(), refresh); }
     public record AccessToken(String value, Instant expiresAt) {}
