@@ -1,6 +1,7 @@
 package com.jnapanam.sportszone.identity.controller;
 
 import com.jnapanam.sportszone.common.exception.BadRequestException;
+import com.jnapanam.sportszone.security.ClamAvUploadScanner;
 import java.util.*;
 import java.util.UUID;
 import org.springframework.http.*;
@@ -14,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequestMapping("/api/v1/profile/address-proof")
 public class BookingAddressProofController {
  private final JdbcTemplate jdbc;
- public BookingAddressProofController(JdbcTemplate jdbc){this.jdbc=jdbc;}
+ private final ClamAvUploadScanner malwareScanner;
+ public BookingAddressProofController(JdbcTemplate jdbc,ClamAvUploadScanner malwareScanner){this.jdbc=jdbc;this.malwareScanner=malwareScanner;}
  public record Status(String documentType,String status,boolean uploaded,String reviewNote){}
  @GetMapping
  public Status status(@org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt){
@@ -35,6 +37,7 @@ public class BookingAddressProofController {
   boolean png=bytes.length>7&&(bytes[0]&255)==137&&bytes[1]==80&&bytes[2]==78&&bytes[3]==71;
   boolean pdf=bytes.length>4&&bytes[0]==37&&bytes[1]==80&&bytes[2]==68&&bytes[3]==70;
   if(!("image/jpeg".equals(mime)&&jpeg||"image/png".equals(mime)&&png||"application/pdf".equals(mime)&&pdf))throw new BadRequestException("File content does not match its type");
+  malwareScanner.scan(bytes);
   UUID id=UUID.fromString(jwt.getSubject());
   // Keep prior reviews for audit; supersede stale PENDING uploads atomically.
   jdbc.update("update booking_address_proofs set status='REJECTED', reviewed_at=now(), review_note='Superseded by a newer upload' where user_id=? and status='PENDING'",id);
