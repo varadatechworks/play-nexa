@@ -30,10 +30,12 @@ class ProductionDatabasePrivilegeGuardTest {
     @Test
     void acceptsNonSuperuserRoleWithoutBypassRls() throws Exception {
         when(jdbc.queryForMap(anyString())).thenReturn(Map.of("rolsuper", false, "rolbypassrls", false));
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class))).thenReturn(true, true);
 
         assertDoesNotThrow(() -> productionGuard().run(new DefaultApplicationArguments(new String[0])));
 
         verify(jdbc).queryForMap(contains("rolbypassrls"));
+        verify(jdbc, times(2)).queryForObject(anyString(), eq(Boolean.class));
     }
 
     @Test
@@ -65,5 +67,28 @@ class ProductionDatabasePrivilegeGuardTest {
 
         assertTrue(failure.getMessage().contains("Unable to verify"));
         assertNotNull(failure.getCause());
+    }
+
+    @Test
+    void rejectsProductionStartupWhenRateLimitMigrationIsMissing() {
+        when(jdbc.queryForMap(anyString())).thenReturn(Map.of("rolsuper", false, "rolbypassrls", false));
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class))).thenReturn(false);
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> productionGuard().run(new DefaultApplicationArguments(new String[0])));
+
+        assertTrue(failure.getMessage().contains("rate-limit table is missing"));
+        verify(jdbc, never()).queryForObject(contains("has_table_privilege"), eq(Boolean.class));
+    }
+
+    @Test
+    void rejectsProductionStartupWhenRuntimeRoleCannotUseRateLimitTable() {
+        when(jdbc.queryForMap(anyString())).thenReturn(Map.of("rolsuper", false, "rolbypassrls", false));
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class))).thenReturn(true, false);
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> productionGuard().run(new DefaultApplicationArguments(new String[0])));
+
+        assertTrue(failure.getMessage().contains("requires SELECT, INSERT, UPDATE and DELETE"));
     }
 }
