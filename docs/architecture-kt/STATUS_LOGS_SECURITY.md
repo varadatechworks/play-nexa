@@ -112,7 +112,7 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 
 - PR #129 merged: distributed PostgreSQL rate limits and Spring Boot 4.1.2/Tomcat 11.0.29 dependency baseline. Backend OSV, backend-security, backend tests, CodeQL, Gitleaks and npm audit checks passed on the exact PR head.
 - PR #130 merged: refresh-token family replay protection and privileged MFA challenge row locking. Backend tests, backend-security, CodeQL, Gitleaks, npm audits and OSV checks passed on its PR head. Production rollout still requires applying V67 then V68 and verifying runtime grants/behavior.
-- PR #133 (open) adds integrated PostgreSQL migration-order coverage on current main. PR #132 merged adds baseline browser security headers; CSP remains deferred pending origin/script inventory.
+- PR #133 merged adds integrated PostgreSQL migration-order coverage on current main. PR #132 merged adds baseline browser security headers; CSP remains deferred pending origin/script inventory.
 
 - PR #132 merged: baseline browser headers now exist in Next.js server config and Cloudflare Pages _headers. CSP remains deferred until script/payment/API origins are inventoried and a nonce-based policy is tested.
-- PR #133 (open): integrated PostgreSQL migration test for V67+V68 passed backend unit/integration tests and backend-security on its exact head; CodeQL Java and remaining workflow checks were still running at last review.
+- PR #133 merged: integrated PostgreSQL migration test for V67+V68 passed backend unit/integration tests and backend-security on its exact head; CodeQL Java and remaining workflow checks were still running at last review.
