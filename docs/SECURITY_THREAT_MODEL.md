@@ -90,7 +90,7 @@ No single percentage or test count certifies security readiness. Each control mu
 - Email OTP MFA is not TOTP MFA. Do not state BuildPro MFA parity until authenticator enrollment, encrypted secret storage, recovery codes, attempt limits and replay tests are implemented.
 - Shared SaaS remains blocked. Database runtime-role least privilege alone does not provide tenant row isolation.
 - All production security claims require deployed configuration evidence, not just source code or CI.
-- PR #132 (open) adds baseline browser response headers for both Next.js and Cloudflare Pages static hosting. Content Security Policy remains open pending an origin/script inventory and nonce-based implementation; do not count the header PR as CSP completion.
+- PR #132 merged adds baseline browser response headers for both Next.js and Cloudflare Pages static hosting. Content Security Policy remains open pending an origin/script inventory and nonce-based implementation; do not count the header PR as CSP completion.
 
 
-- PR #129 and PR #130 are now merged. PR #133 validates both security migrations together on current main. PR #132 is the in-flight browser-header hardening change; CSP remains open.
+- PR #129 and PR #130 are now merged. PR #133 validates both security migrations together on current main. PR #132 has merged baseline browser-header hardening; CSP remains open.
