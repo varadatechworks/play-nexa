@@ -3,6 +3,7 @@ name: PlayNexa security scans
 # Security checks run again whenever this workflow changes, including security-documentation updates.
 # Production database least-privilege is enforced by the backend startup guard.
 # Threat model and security runbooks are maintained with these automated checks.
+# OSV is report-only until dependency baselines are remediated and reviewed.
 
 on:
   pull_request:
