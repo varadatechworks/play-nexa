@@ -69,3 +69,13 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 - BuildPro's ClamAV INSTREAM security pattern is recorded as the parity target. PlayNexa profile/event image uploads currently validate size and image signatures but do not perform antivirus scanning or image re-encoding.
 - Dependency/secret/SAST scanning and complete tenant data-plane isolation remain open. Shared SaaS remains blocked by the hard-coded safety gate.
 - Do not treat source audits or test counts as penetration testing, production verification, or security certification.
+
+
+## Security hardening update — 2026-12-05 (PRs #101–#103)
+
+- PR #101 merged: authentication rate limiting now ignores untrusted forwarded-IP headers, uses configured trusted-proxy peers only, covers auth/OTP/refresh/password recovery routes and returns 429 with Retry-After/no-store. It remains process-local, so a shared edge/Redis limiter is still required for consistent multi-replica quotas.
+- PR #102 merged: profile and event image upload bytes are scanned through ClamAV INSTREAM before persistence. Production uploads fail closed with 503 if malware scanning is disabled, misconfigured or unavailable. Configure APP_SECURITY_UPLOAD_MALWARE_SCAN_ENABLED=true, CLAMAV_HOST and CLAMAV_PORT on a private network; verify the service in deployment UAT.
+- PR #103 adds CodeQL Java/JavaScript analysis, Gitleaks history scanning, production npm audit gates, full npm dependency inventory reporting and weekly Dependabot updates. Do not call these gates complete until all required checks on the latest PR head pass.
+- Web refresh-token storage in localStorage remains an XSS exposure; use an HttpOnly Secure SameSite cookie/BFF with CSRF/origin controls. Native mobile uses Expo SecureStore.
+- Full web build-tool dependency advisories, Maven transitive dependency scanning, repository-level dependency graph/secret scanning settings, image re-encoding, distributed auth throttling and shared SaaS RLS remain open.
+- Updated control inventory: [Security baseline and remediation register](../SECURITY_BASELINE_AND_REMEDIATION.md).
