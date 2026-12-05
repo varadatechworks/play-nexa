@@ -51,9 +51,9 @@ Trust boundaries:
 - Authentication abuse: PR #101 merged. X-Forwarded-For is ignored unless the direct peer is explicitly trusted; OTP, login, refresh and recovery routes are throttled.
 - Upload security: PR #102 merged for profile/event media; PR #104 merged for address proofs and stricter upload quotas. All multipart upload paths scan before persistence.
 - Runtime DB privilege: PR #105 merged. Production startup fails closed if current PostgreSQL role is superuser, has BYPASSRLS, or privilege attributes cannot be verified.
-- Supply-chain/SAST: PR #103 adds CodeQL Java/JavaScript, Gitleaks, production npm audit, report-only full web build-tool inventory, OSV full dependency scanning and weekly Dependabot.
+- Supply-chain/SAST: PR #103 adds CodeQL Java/JavaScript, Gitleaks, production npm audit, report-only full web build-tool inventory, recursive OSV scanning and weekly Dependabot. The first OSV run found 65 records (18 backend, 47 web); backend dependency remediation is tracked in PR #106.
 - Gitleaks allowlist is limited to two test-only files and exact deterministic test JWT fixture values. It does not ignore test directories generally.
-- Production npm audit is green for web and mobile. The full web build-tool inventory has 15 advisories (6 moderate, 9 high) and is report-only pending safe toolchain upgrades; mobile full inventory is clean.
+- Production npm audit is green for web and mobile. The full mobile inventory is clean. The full web inventory has 15 build-tool advisories (6 moderate, 9 high); OSV found 47 web lockfile findings including vulnerable Undici, ws, Vite, sharp, image-size, esbuild and Satori versions. These require reviewed upgrades and build validation.
 
 ## Release blockers and required evidence
 
