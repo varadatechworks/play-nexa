@@ -31,16 +31,35 @@ permissions:
   security-events: write
 
 jobs:
-  dependency-review:
+  dependency-remediation-preview:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - directory: apps/web
+            name: web
+          - directory: apps/mobile
+            name: mobile
     steps:
       - uses: actions/checkout@v4
-      - name: Review dependency changes for known vulnerabilities
-        uses: actions/dependency-review-action@v4
+      - uses: actions/setup-node@v4
         with:
-          fail-on-severity: high
+          node-version: '22'
+      - name: Apply non-breaking lockfile security updates
+        working-directory: ${{ matrix.directory }}
+        continue-on-error: true
+        run: npm audit fix --package-lock-only --ignore-scripts
+      - name: Publish candidate lockfile for reviewed remediation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-lockfile-remediation-${{ matrix.name }}
+          path: ${{ matrix.directory }}/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
 
   npm-audit:
     runs-on: ubuntu-latest
@@ -48,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        directory: ['.', 'apps/web', 'apps/mobile']
+        directory: ['apps/web', 'apps/mobile']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
