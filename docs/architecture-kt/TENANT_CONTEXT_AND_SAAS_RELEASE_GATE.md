@@ -49,3 +49,11 @@ With tenant context enabled, an active OWNER/ADMIN can list, add by email, updat
 
 - Production startup guard checks the effective PostgreSQL current_user and rejects rolsuper=true or rolbypassrls=true; inability to verify is fail-closed (PR #105).
 - Shared SaaS still requires separate tenant-owned rows, tenant-keyed composite foreign keys/unique constraints, ENABLE+FORCE RLS, transaction-local app.tenant_id, and hostile cross-tenant tests across synchronous and asynchronous flows. The runtime-role guard is necessary but not sufficient.
+
+
+## Security controls that do not relax the shared-SaaS gate
+
+- The shared PostgreSQL authentication/upload rate-limit table (V67, pending PR #129 merge) is a platform-wide abuse-control table. It is not tenant data-plane isolation and does not satisfy any tenant RLS requirement.
+- Refresh-token family lineage (V68, pending PR #130 merge) is user/session scoped and does not replace tenant membership authorization or tenant-owned database rows.
+- Production database runtime-role checks reject superuser and BYPASSRLS roles, but a non-superuser role alone cannot protect rows unless every tenant-owned table has ENABLE+FORCE RLS policies and trusted transaction-local tenant context.
+- Do not set PLAYNEXA_SHARED_SAAS_READY=true or change SHARED_SAAS_DATA_PLANE_CERTIFIED as part of these security improvements. The shared data plane remains disabled until every gate above is proven.
