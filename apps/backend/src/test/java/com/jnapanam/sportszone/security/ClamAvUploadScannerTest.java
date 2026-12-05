@@ -77,9 +77,11 @@ class ClamAvUploadScannerTest {
     private static ScanRequest receive(ServerSocket server, String response) throws Exception {
         try (Socket socket = server.accept()) {
             InputStream input = socket.getInputStream();
-            ByteArrayOutputStream command = new ByteArrayOutputStream();
-            int value;
-            while ((value = input.read()) > 0) command.write(value);
+            byte[] commandBytes = input.readNBytes(10);
+            if (commandBytes.length != 10 || commandBytes[9] != 0) {
+                throw new IOException("Invalid INSTREAM command terminator");
+            }
+            String command = new String(commandBytes, 0, 9, StandardCharsets.US_ASCII);
             DataInputStream data = new DataInputStream(input);
             ByteArrayOutputStream payload = new ByteArrayOutputStream();
             java.util.List<Integer> chunks = new java.util.ArrayList<>();
@@ -91,7 +93,7 @@ class ClamAvUploadScannerTest {
             chunks.add(0);
             socket.getOutputStream().write((response + "\0").getBytes(StandardCharsets.US_ASCII));
             socket.getOutputStream().flush();
-            return new ScanRequest(command.toString(StandardCharsets.US_ASCII), payload.toByteArray(), chunks);
+            return new ScanRequest(command, payload.toByteArray(), chunks);
         }
     }
 
