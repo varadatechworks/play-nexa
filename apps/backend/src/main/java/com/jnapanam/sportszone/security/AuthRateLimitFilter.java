@@ -35,12 +35,14 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     private final ConcurrentHashMap<String, Window> requests = new ConcurrentHashMap<>();
     private final int limit;
+    private final int uploadLimit;
     private final Set<String> trustedProxies;
 
     public AuthRateLimitFilter(
             @Value("${app.security.auth-rate-limit-per-minute:60}") int limit,
             @Value("${app.security.trusted-proxy-addresses:}") String trustedProxyAddresses) {
         this.limit = Math.max(5, limit);
+        this.uploadLimit = Math.max(3, Math.min(this.limit, 10));
         this.trustedProxies = Arrays.stream(trustedProxyAddresses == null ? new String[0] : trustedProxyAddresses.split(","))
                 .map(String::trim)
                 .filter(value -> !value.isBlank())
@@ -56,7 +58,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         }
         String path = request.getRequestURI();
         return !(path.startsWith("/api/v1/auth/")
-                || path.equals("/api/v1/profile/password"));
+                || path.equals("/api/v1/profile/password")
+                || isUploadPath(path));
     }
 
     @Override
@@ -79,7 +82,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
                 current == null || current.minute() != minute
                         ? new Window(minute, 1)
                         : new Window(minute, current.count() + 1));
-        if (window.count() > limit) {
+        int endpointLimit = isUploadPath(path) ? uploadLimit : limit;
+        if (window.count() > endpointLimit) {
             response.setStatus(429);
             response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
             response.setHeader("Cache-Control", "no-store");
@@ -94,6 +98,12 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         if ((REQUEST_SEQUENCE.incrementAndGet() & 1023) == 0 && requests.size() > CLEANUP_THRESHOLD) {
             requests.entrySet().removeIf(entry -> entry.getValue().minute() < minute - 2);
         }
+    }
+
+    private static boolean isUploadPath(String path) {
+        return path.equals("/api/v1/profile/address-proof")
+                || path.equals("/api/v1/profile/photo")
+                || path.equals("/api/v1/admin/content/media/images");
     }
 
     private String clientAddress(HttpServletRequest request) {
