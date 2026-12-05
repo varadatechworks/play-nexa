@@ -31,35 +31,35 @@ permissions:
   security-events: write
 
 jobs:
-  dependency-remediation-preview:
-    if: github.event_name == 'pull_request'
+  dependency-remediation-commit:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - directory: apps/web
-            name: web
-          - directory: apps/mobile
-            name: mobile
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Apply non-breaking lockfile security updates
-        working-directory: ${{ matrix.directory }}
-        continue-on-error: true
-        run: npm audit fix --package-lock-only --ignore-scripts
-      - name: Publish candidate lockfile for reviewed remediation
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: npm-lockfile-remediation-${{ matrix.name }}
-          path: ${{ matrix.directory }}/package-lock.json
-          if-no-files-found: error
-          retention-days: 7
+      - name: Apply non-breaking npm lockfile security updates
+        run: |
+          for directory in apps/web apps/mobile; do
+            (cd "$directory" && npm audit fix --package-lock-only --ignore-scripts) || true
+          done
+      - name: Commit lockfile-only remediations to this PR branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web/package-lock.json apps/mobile/package-lock.json
+          if git diff --cached --quiet; then
+            echo "No non-breaking lockfile changes were produced."
+            exit 0
+          fi
+          git commit -m "chore(deps): remediate npm audit findings"
+          git push origin "HEAD:${{ github.head_ref }}"
 
   npm-audit:
     runs-on: ubuntu-latest
