@@ -27,9 +27,13 @@ class WebSessionControllerTest {
     private final AuthService auth = mock(AuthService.class);
     private final RegistrationEmailOtpService emailOtp = mock(RegistrationEmailOtpService.class);
     private final SmsOtpService smsOtp = mock(SmsOtpService.class);
-    private final WebSessionCookieService cookies = new WebSessionCookieService(
-            new CorsProperties(List.of("https://portal.example.test")),
-            new MockEnvironment().setActiveProfiles("production"));
+    private static WebSessionCookieService cookieService() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("production");
+        return new WebSessionCookieService(
+                new CorsProperties(List.of("https://portal.example.test")), environment);
+    }
+    private final WebSessionCookieService cookies = cookieService();
     private final WebSessionController controller = new WebSessionController(auth, emailOtp, smsOtp, cookies, true);
     private final TokenResponse issued = new TokenResponse("Bearer", "access-jwt",
             Instant.now().plusSeconds(900), "refresh-secret");
