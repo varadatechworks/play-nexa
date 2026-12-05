@@ -109,7 +109,7 @@ jobs:
       - name: Scan repository history for exposed secrets
         run: |
           status=0
-          "$HOME/go/bin/gitleaks" detect --source . --redact --report-format json --report-path "$RUNNER_TEMP/gitleaks-report.json" --exit-code 1 || status=$?
+          "$HOME/go/bin/gitleaks" detect --source . --config .gitleaks.toml --redact --report-format json --report-path "$RUNNER_TEMP/gitleaks-report.json" --exit-code 1 || status=$?
           if [ -s "$RUNNER_TEMP/gitleaks-report.json" ]; then
             jq -r '.[] | "rule=\\(.RuleID) file=\\(.File):\\(.StartLine) commit=\\(.Commit)"' "$RUNNER_TEMP/gitleaks-report.json"
           fi
