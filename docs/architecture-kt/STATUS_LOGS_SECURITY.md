@@ -116,3 +116,12 @@ See [Security baseline, BuildPro comparison and remediation register](../SECURIT
 
 - PR #132 merged: baseline browser headers now exist in Next.js server config and Cloudflare Pages _headers. CSP remains deferred until script/payment/API origins are inventoried and a nonce-based policy is tested.
 - PR #133 merged: integrated PostgreSQL migration test for V67+V68 passed backend unit/integration tests and backend-security on its exact head; CodeQL Java and remaining workflow checks were still running at last review.
+
+
+## Privileged MFA and runtime database grant update — 2026-12-06
+
+- PR #134 merged: V69 adds privileged MFA failed-attempt and lockout state. The fifth invalid code clears the challenge and locks that account for 15 minutes; resend is limited to once per 60 seconds while a valid challenge exists. Challenge verification uses SELECT ... FOR UPDATE and invalid-attempt updates commit with the 401/429 response.
+- Email OTP is still not equivalent to BuildPro's TOTP implementation. Authenticator enrollment, AES-256-GCM encrypted TOTP secrets, one-time recovery codes and TOTP step replay prevention remain open.
+- PR #135 (open): ProductionDatabasePrivilegeGuard verifies that V67's rate-limit table exists and that the runtime role has SELECT/INSERT/UPDATE/DELETE. This is a startup gate; verify the grants on the actual production role.
+
+- PR #135 merged: production startup now verifies the V67 rate-limit table exists and the runtime role has SELECT/INSERT/UPDATE/DELETE. Missing migration, missing grants or privilege-query failure blocks startup. Its backend tests, backend-security, CodeQL, OSV, npm audit and secret-scan checks passed on the exact PR head.

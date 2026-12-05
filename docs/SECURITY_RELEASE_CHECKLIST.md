@@ -21,7 +21,7 @@ Status labels: **Implemented** = code exists and has targeted tests; **In flight
 | Browser | Refresh token inaccessible to JavaScript | Blocked | Web currently stores refresh token in localStorage; implement HttpOnly Secure SameSite cookie/BFF + CSRF/Origin checks |
 | Mobile | Refresh token in OS-backed secure storage | Implemented | Expo SecureStore adapter; verify on physical Android/iOS devices |
 | Audit | API mutation/error audit, correlation ID, actor and status | Implemented / partial | Hash-linked tamper evidence, retention, access, export and alerting remain |
-| Database | Production runtime role non-superuser and no BYPASSRLS | Implemented | Startup guard; verify dedicated DB role and grants |
+| Database | Production runtime role non-superuser, no BYPASSRLS, V67 table/grants checked at startup | Implemented | PR #135 merged; verify actual deployed role and least-privilege grants |
 | Tenancy | Shared SaaS tenant-owned rows, composite FKs, FORCE RLS and async scoping | Blocked | Keep hard-coded shared SaaS gate false; complete hostile cross-tenant tests first |
 | Supply chain | CodeQL, Gitleaks, npm audit, OSV and Dependabot workflows | Partial | Backend OSV gate passed on PR #129 head; web build-tool advisories and repository settings remain || Runtime | TLS, secret rotation, backups/restore, alerting, incident response, payment reconciliation | Operational verification | Evidence required from each production deployment |
 | Assurance | Role-based web/mobile UAT, accessibility, device testing, penetration testing | Open | Source tests do not replace rendered/device UAT or external assessment |
@@ -56,3 +56,6 @@ No single percentage or test count certifies security readiness. A release is se
 
 
 Integrated migration evidence: PR #133 merged. The combined PostgreSQL integration test confirms V67 and V68 are both present and recorded successful in Flyway history on the same test database.
+
+
+Additional MFA evidence: PR #134 merged. Privileged email OTP now has five-attempt account lockout, 15-minute cooldown, 60-second resend cooldown and row-locked one-time challenge verification. TOTP authenticator parity and one-time recovery codes remain open.

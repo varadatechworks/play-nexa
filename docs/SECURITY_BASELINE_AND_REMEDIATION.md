@@ -168,3 +168,12 @@ A source review and green CI do not prove production configuration or constitute
 
 - PR #132 merged: baseline browser headers are implemented in both hosting paths; CSP and deployed-origin verification remain open.
 - PR #133 merged: the combined V67/V68 PostgreSQL integration test passed, alongside backend-security, CodeQL, Gitleaks and dependency gates.
+
+
+## Privileged MFA and runtime grant hardening — 2026-12-06
+
+- **PR #134 merged (V69):** privileged email-MFA challenges now have a five-invalid-code limit, a 15-minute account-level lockout, a 60-second resend cooldown, and row-locked one-time verification. Failed-attempt updates commit even when the API returns 401/429. This closes the distributed-IP bypass for repeated guesses against one privileged account.
+- BuildPro TOTP parity remains open: PlayNexa still uses email OTP and does not yet provide TOTP authenticator enrollment, AES-256-GCM secret encryption, one-time recovery codes or authenticator-step replay prevention.
+- **PR #135 merged:** production startup now verifies that V67's api_rate_limit_buckets table exists and that the runtime DB role has SELECT/INSERT/UPDATE/DELETE privileges. This prevents a production instance from starting with a rate limiter that would fail closed on every protected request.
+
+- PR #135 merged: the V67 table and required runtime grants are now checked during production startup, in addition to request-time fail-closed throttling.
