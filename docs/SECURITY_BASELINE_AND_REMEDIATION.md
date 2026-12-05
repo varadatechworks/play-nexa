@@ -159,3 +159,9 @@ This review compares PlayNexa against the BuildPro security patterns previously 
 
 A source review and green CI do not prove production configuration or constitute a penetration test. Do not convert these controls into a single unverified percentage.
 - **PR #132 — baseline web response headers.** Adds nosniff, frame denial, strict-origin referrer policy, permissions policy and HSTS to Next.js hosting and Cloudflare Pages static headers, with contract tests. CSP is deliberately deferred until third-party scripts, payment flows and image/API origins are inventoried; use a nonce-based policy rather than an unsafe-inline policy.
+
+
+### Integrated migration verification
+- PR #129 and PR #130 are merged. Main contains V67 and V68 in ascending Flyway order.
+- PR #133 adds a PostgreSQL integration test that asserts both versions are successfully recorded and the new table/columns exist together. Keep production rollout blocked until that combined CI check passes and deployment DB grants are verified.
+- PR #132 adds baseline web headers and remains open; CSP is still deferred pending a script/origin inventory.
