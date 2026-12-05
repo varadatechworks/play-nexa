@@ -18,11 +18,14 @@ class SecurityMigrationsIntegrationTest {
         assertThat(tableExists("api_rate_limit_buckets")).isTrue();
         assertThat(columnExists("refresh_tokens", "family_id")).isTrue();
         assertThat(columnExists("refresh_tokens", "family_expires_at")).isTrue();
+        assertThat(columnExists("privileged_mfa", "failed_attempts")).isTrue();
+        assertThat(columnExists("privileged_mfa", "locked_until")).isTrue();
+        assertThat(rateLimitPrivilegesPresent()).isTrue();
 
         assertThat(jdbc.queryForObject("""
                 select count(*) from flyway_schema_history
-                where version in ('67','68') and success=true
-                """, Integer.class)).isEqualTo(2);
+                where version in ('67','68','69') and success=true
+                """, Integer.class)).isEqualTo(3);
     }
 
     private boolean tableExists(String table) {
@@ -41,5 +44,14 @@ class SecurityMigrationsIntegrationTest {
                     where table_schema='public' and table_name=? and column_name=?
                 )
                 """, Boolean.class, table, column));
+    }
+
+    private boolean rateLimitPrivilegesPresent() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select has_table_privilege(current_user, 'public.api_rate_limit_buckets', 'SELECT')
+                   and has_table_privilege(current_user, 'public.api_rate_limit_buckets', 'INSERT')
+                   and has_table_privilege(current_user, 'public.api_rate_limit_buckets', 'UPDATE')
+                   and has_table_privilege(current_user, 'public.api_rate_limit_buckets', 'DELETE')
+                """, Boolean.class));
     }
 }
