@@ -76,3 +76,17 @@ The proxy must remove any client-supplied forwarding chain and append the actual
 The limiter is in-process and each replica maintains its own counters. Edge/shared rate limiting is required for consistent enforcement across horizontally scaled replicas. Do not present the per-process limiter as a distributed quota.
 
 For the complete control inventory and remaining release gates, see [Security baseline and remediation register](SECURITY_BASELINE_AND_REMEDIATION.md).
+
+
+## Upload malware-scanning configuration
+
+Profile-photo and event-image uploads now invoke the ClamAV INSTREAM scanner before the database write. For production deployments, set:
+
+- APP_SECURITY_UPLOAD_MALWARE_SCAN_ENABLED=true
+- CLAMAV_HOST to the private ClamAV service hostname/address
+- CLAMAV_PORT=3310 (or the private service port)
+- Optional APP_SECURITY_UPLOAD_SCAN_TIMEOUT_MS=5000
+
+Keep ClamAV reachable only from the backend network. Do not expose the daemon port publicly. The backend sends bounded 64 KiB INSTREAM chunks and rejects infected content with 422. If the scanner is disabled, misconfigured, times out or is unavailable, production upload requests return 503 and no file is persisted. Local development may leave scanning disabled; this is not a production setting.
+
+Before enabling profile/event image uploads in production, run a clean-file, EICAR test-file (in an isolated test environment only), timeout and scanner-outage UAT. Confirm the production scanner is reachable from every backend replica.
