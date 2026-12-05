@@ -4,6 +4,7 @@ name: PlayNexa security scans
 # Production database least-privilege is enforced by the backend startup guard.
 # Threat model and security runbooks are maintained with these automated checks.
 # OSV is report-only until dependency baselines are remediated and reviewed.
+# Backend Maven changes are separately gated by backend-dependency-security.yml.
 
 on:
   pull_request:
