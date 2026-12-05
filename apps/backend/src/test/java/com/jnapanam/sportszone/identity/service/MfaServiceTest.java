@@ -87,6 +87,7 @@ class MfaServiceTest {
                         "challenge_expires_at", Timestamp.from(Instant.now().plusSeconds(300)))));
         when(encoder.matches("123456", "otp-hash")).thenReturn(true);
         assertDoesNotThrow(() -> service.verifyOrChallenge(admin, "123456"));
+        verify(jdbc).queryForList(contains("for update"), eq(admin.getId()));
         verify(jdbc).update(startsWith("update privileged_mfa set challenge_hash=null"), eq(admin.getId()));
         verifyNoInteractions(mail);
     }
