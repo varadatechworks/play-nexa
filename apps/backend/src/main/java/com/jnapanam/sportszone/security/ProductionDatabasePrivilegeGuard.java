@@ -51,6 +51,30 @@ public class ProductionDatabasePrivilegeGuard implements ApplicationRunner {
             throw new IllegalStateException(
                     "Production database runtime role must be non-superuser and must not have BYPASSRLS");
         }
+
+        // V67's distributed limiter is a mandatory production control. Fail startup
+        // rather than accepting traffic that would later fail closed on every auth request.
+        try {
+            Boolean tableExists = jdbc.queryForObject(
+                    "select to_regclass('public.api_rate_limit_buckets') is not null", Boolean.class);
+            if (!Boolean.TRUE.equals(tableExists)) {
+                throw new IllegalStateException(
+                        "Production security rate-limit table is missing; apply Flyway V67 before startup");
+            }
+            Boolean canUseRateLimitStore = jdbc.queryForObject("""
+                    select has_table_privilege(current_user, 'public.api_rate_limit_buckets', 'SELECT')
+                       and has_table_privilege(current_user, 'public.api_rate_limit_buckets', 'INSERT')
+                       and has_table_privilege(current_user, 'public.api_rate_limit_buckets', 'UPDATE')
+                       and has_table_privilege(current_user, 'public.api_rate_limit_buckets', 'DELETE')
+                    """, Boolean.class);
+            if (!Boolean.TRUE.equals(canUseRateLimitStore)) {
+                throw new IllegalStateException(
+                        "Production database runtime role requires SELECT, INSERT, UPDATE and DELETE on api_rate_limit_buckets");
+            }
+        } catch (DataAccessException ex) {
+            throw new IllegalStateException(
+                    "Unable to verify production security rate-limit table privileges; startup is blocked", ex);
+        }
     }
 
     private boolean isProduction() {
