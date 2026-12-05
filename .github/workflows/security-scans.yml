@@ -1,4 +1,5 @@
 name: PlayNexa security scans
+# Production dependency gates block releases; full build-tool inventory is report-only until major upgrades are validated.
 
 on:
   pull_request:
