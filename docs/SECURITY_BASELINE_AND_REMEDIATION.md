@@ -45,6 +45,7 @@ BuildPro is the implementation reference, not a claim that the two applications 
 
 ### Authorization and tenancy
 - Spring method security is enabled; endpoint policies and role checks are present.
+- PR #105 adds a production ApplicationRunner guard that checks the effective PostgreSQL role and blocks startup if it is superuser, has BYPASSRLS, or the role attributes cannot be verified. Production must use a dedicated least-privilege runtime role.
 - Tenant membership filter replaces global tenant roles with the active role for the resolved tenant.
 - Tenant context is resolved from verified host or trusted dedicated deployment configuration; no client-supplied tenant ID header is authority.
 - Shared SaaS is blocked by a hard-coded certification flag and a separate shared-hosting safety gate.
@@ -81,7 +82,7 @@ BuildPro is the implementation reference, not a claim that the two applications 
 
 | Priority | Gap | Required implementation / evidence | Status |
 |---|---|---|---|
-| P0 | Shared SaaS data isolation | Tenant-owned schema, tenant IDs, composite FKs/unique constraints, FORCE RLS, non-superuser DB role, transaction-local tenant context, async/cache/storage/webhook scope, hostile cross-tenant tests | Open; shared mode blocked |
+| P0 | Shared SaaS data isolation | Tenant-owned schema, tenant IDs, composite FKs/unique constraints, FORCE RLS, non-superuser DB role, transaction-local tenant context, async/cache/storage/webhook scope, hostile cross-tenant tests | Production non-superuser/no-BYPASSRLS role is now enforced (#105); tenant schema/RLS/context/scoping tests remain open and shared mode blocked |
 | P1 | Auth rate-limit spoofing and OTP coverage | Trust XFF only behind explicit trusted proxy; cover login, refresh, registration, SMS/email OTP and recovery; 429 + Retry-After | PR #101; CI pending |
 | P1 | Distributed auth/upload quotas | Shared Redis/database/edge limiter with atomic fixed/sliding window, fail-closed policy and abuse telemetry | Auth routes and sensitive uploads are rate-limited per process (#101, #104); shared quota and abuse telemetry remain open |
 | P1 | Upload malware and content sanitization | ClamAV INSTREAM or equivalent scanner, bounded stream, timeout, fail closed on scanner unavailable, infected-file rejection, image decode/re-encode | All MultipartFile paths scan before persistence (#102, #104); production service provisioning and image re-encoding open |
